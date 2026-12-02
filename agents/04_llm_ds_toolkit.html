@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLMs in a Data Scientist's Toolkit — Video 1</title>
+<link rel="stylesheet" href="shared/style.css">
+</head>
+<body>
+
+<nav class="tabs"><div class="inner" id="tabs"></div></nav>
+
+<main>
+<section class="tab" data-title="Intro">
+  <h2>Orders dropped 18%. The report is due at 5 pm.</h2>
+  <p class="sub">Where can an LLM help a data scientist, and where can it mislead?</p>
+  <div class="card step"><h3>Monday, 9 am</h3><p>A food delivery app had <b>10,000</b> orders the week before and <b>8,200</b> last week. Your manager asks: <b>"What happened?"</b> <span class="note">(example data)</span></p></div>
+  <div class="flow chain">
+    <div class="node n-blue step"><span class="e">💻</span><div class="t">Write code</div><div class="d">load and slice the data</div></div>
+    <div class="node n-purple step"><span class="e">🔍</span><div class="t">Explore</div><div class="d">find where it dropped</div></div>
+    <div class="node n-green step"><span class="e">📝</span><div class="t">Report</div><div class="d">write it up</div></div>
+    <div class="node n-amber step"><span class="e">🗣️</span><div class="t">Narrate</div><div class="d">explain it, every week</div></div>
+  </div>
+  <div class="callout  step"><b>An LLM can help at all four steps.</b> You still own the answer.</div>
+</section>
+
+<section class="tab" data-title="Code">
+  <h2>Code generation: you describe, it drafts</h2>
+  <p class="sub">Good for pandas, SQL and plotting code that you can read and test.</p>
+  <div class="msg m-user step"><span class="who">You</span><code class="i">orders.csv</code> has columns week, city, orders. Show the change per city from last_week to this_week.</div>
+  <pre class="step" data-hl>
+# an LLM-style draft (illustrative)
+import pandas as pd
+
+df = pd.read_csv("orders.csv")
+t = df.pivot_table(index="city", columns="week",
+                   values="orders", aggfunc="sum")
+t["change"] = t["this_week"] - t["last_week"]
+print(t.sort_values("change"))</pre>
+  <div class="grid g2">
+    <div class="card step"><h3>✅ Give it context</h3><p>Column names, dtypes, a few safe sample rows, and the output you want.</p></div>
+    <div class="card step"><h3>⚠️ Check the draft</h3><p>Wrong joins, silently dropped nulls and made-up function arguments are common risks.</p></div>
+  </div>
+  <div class="callout  step"><b>Rule:</b> if you can't explain the code, don't ship it.</div>
+</section>
+
+<section class="tab" data-title="EDA">
+  <h2>EDA assistance: a partner that suggests what to check</h2>
+  <p class="sub">The LLM proposes. Your code computes. You decide.</p>
+  <div class="msg m-user step"><span class="who">You</span>Orders fell from 10,000 to 8,200. What should I check first?</div>
+  <div class="msg m-think step"><span class="who">LLM suggests</span>Split the drop by city, platform and day. Check for missing data. Compare with holidays.</div>
+  <div class="msg m-act step"><span class="who">You run</span>the group-by on city</div>
+  <table>
+    <tr><th>City</th><th>Week before</th><th>Last week</th><th>Change</th></tr>
+    <tr class="step"><td>Pune</td><td>3,000</td><td>1,500</td><td><span class="badge bad">−1,500</span></td></tr>
+    <tr class="step"><td>Mumbai</td><td>3,000</td><td>2,800</td><td>−200</td></tr>
+    <tr class="step"><td>Delhi</td><td>4,000</td><td>3,900</td><td>−100</td></tr>
+  </table>
+  <div class="callout green step"><b>Finding:</b> Pune accounts for 1,500 of the 1,800 lost orders (about 83%). <i>Example data.</i></div>
+</section>
+
+<section class="tab" data-title="Reports">
+  <h2>Report writing: from notes to a first draft</h2>
+  <p class="sub">You bring the facts. The LLM brings structure and wording.</p>
+  <div class="flow chain">
+    <div class="node n-blue step"><span class="e">🗒️</span><div class="t">Your findings</div><div class="d">bullets and tables</div></div>
+    <div class="node n-purple step"><span class="e">🤖</span><div class="t">LLM draft</div><div class="d">summary, structure, tone</div></div>
+    <div class="node n-green step"><span class="e">🧑‍💻</span><div class="t">Your review</div><div class="d">facts, caveats, decision</div></div>
+  </div>
+  <div class="msg m-user step"><span class="who">Prompt</span>Write a 5-line summary for a non-technical manager. Use only these findings. Say what is still unknown.</div>
+  <div class="grid g2">
+    <div class="card step"><h3>LLM is useful for</h3><p>Outlines, summaries, simpler wording, a version for a different audience.</p></div>
+    <div class="card step"><h3>You are needed for</h3><p>What matters, what is uncertain, and what to recommend.</p></div>
+  </div>
+</section>
+
+<section class="tab" data-title="Narration">
+  <h2>Insight narration: code calculates, the LLM explains</h2>
+  <p class="sub">Automated text under a dashboard or in a weekly email.</p>
+  <div class="flow chain">
+    <div class="node n-blue step"><span class="e">🐍</span><div class="t">pandas</div><div class="d">computes the numbers</div></div>
+    <div class="node n-amber step"><span class="e">📦</span><div class="t">Facts</div><div class="d">small JSON</div></div>
+    <div class="node n-purple step"><span class="e">🤖</span><div class="t">LLM</div><div class="d">turns facts into text</div></div>
+    <div class="node n-green step"><span class="e">🛡️</span><div class="t">Check</div><div class="d">numbers and claims</div></div>
+  </div>
+  <pre class="step" data-hl>
+from ollama import chat   # local model
+
+facts = {"week_before": 10000, "last_week": 8200,
+         "change_pct": -18, "pune_change": -1500}
+
+prompt = f"""Write 2 sentences for a manager.
+Use only these facts. Do not guess causes.
+{facts}"""
+
+reply = chat(model="llama3.1:8b",
+             messages=[{"role": "user", "content": prompt}])
+print(reply.message.content)</pre>
+  <div class="ans good step"><div class="lab">Grounded (scripted)</div>Orders fell 18%, from 10,000 to 8,200. Pune had 1,500 fewer orders; the cause is not yet known.</div>
+  <div class="ans bad step"><div class="lab">Invented cause (scripted)</div>Orders fell 18% because of a payment outage in Pune.</div>
+</section>
+
+<section class="tab" data-title="Tools">
+  <h2>Three tools, three places to work</h2>
+  <p class="sub">A broad overview. Features overlap and change often.</p>
+  <div class="grid g3">
+    <div class="card step"><h3>GitHub Copilot</h3><p>An AI assistant <b>inside editors</b> such as VS Code and JetBrains IDEs: code suggestions, chat and agent-style edits.</p></div>
+    <div class="card step"><h3>Cursor</h3><p>An <b>AI-first code editor</b> based on VS Code: chat about your codebase, edit across files, run agent tasks.</p></div>
+    <div class="card step"><h3>ChatGPT</h3><p>A <b>chat assistant</b>: upload a CSV, ask questions, and it can run Python to make tables and charts.</p></div>
+  </div>
+  <table>
+    <tr><th>Your task</th><th>A good first pick</th></tr>
+    <tr class="step"><td>Finishing code in your notebook or IDE</td><td><span class="pill p-blue">Copilot</span></td></tr>
+    <tr class="step"><td>Changing a pipeline spread over many files</td><td><span class="pill p-blue">Cursor</span></td></tr>
+    <tr class="step"><td>A quick look at a file, or a draft summary</td><td><span class="pill p-blue">ChatGPT</span></td></tr>
+  </table>
+  <div class="note step">These are starting points, not limits. Check current docs for features, plans and data policies.</div>
+</section>
+
+<section class="tab" data-title="Guardrails">
+  <h2>Fast is not the same as correct</h2>
+  <p class="sub">Four checks before anything leaves your laptop.</p>
+  <div class="grid g2">
+    <div class="card step"><h3>🔒 Privacy</h3><p>Don't paste customer or company data into a tool that isn't approved for it.</p></div>
+    <div class="card step"><h3>🔢 Numbers</h3><p>Compute them with code. Check every number in the text against the source.</p></div>
+    <div class="card step"><h3>🧪 Code</h3><p>Run it on a small sample where you already know the answer.</p></div>
+    <div class="card step"><h3>🧠 Causes</h3><p>A pattern is not a cause. "Pune dropped" does not tell you why.</p></div>
+  </div>
+  <div class="callout step"><b>Say it like this:</b> "I use LLMs to draft and explore. I verify with code, and I own the conclusion."</div>
+</section>
+
+<section class="tab" data-title="Recap">
+  <h2>Recap</h2>
+  <p class="sub">Four jobs, three tools, one rule.</p>
+  <div class="grid g2">
+    <div class="card step"><h3>1 · Code</h3><p>Describe the task, read and test the draft.</p></div>
+    <div class="card step"><h3>2 · EDA</h3><p>Take suggestions, compute the evidence yourself.</p></div>
+    <div class="card step"><h3>3 · Reports</h3><p>Your facts, its first draft, your review.</p></div>
+    <div class="card step"><h3>4 · Narration</h3><p>Code calculates, the LLM explains, a check guards.</p></div>
+  </div>
+  <div class="callout  step"><b>The LLM is an assistant. The analyst is still you.</b></div>
+  <div class="callout blue step"><b>Next:</b> try the narration snippet on your own numbers and check each sentence.</div>
+</section>
+
+</main>
+
+<div class="controls">
+  <button id="prev">← Back</button>
+  <button id="next" class="primary">Next →</button>
+  <div class="dots" id="dots"></div>
+  <span class="hint">→ / Space next &nbsp;·&nbsp; ← back &nbsp;·&nbsp; 1-9 jump &nbsp;·&nbsp; A show all &nbsp;·&nbsp; R reset slide</span>
+</div>
+
+<script src="shared/code.js"></script>
+<script src="shared/engine.js"></script>
+</body>
+</html>

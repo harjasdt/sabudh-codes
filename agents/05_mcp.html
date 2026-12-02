@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP: A Standard Port for AI Tools — Video 5</title>
+<link rel="stylesheet" href="shared/style.css">
+</head>
+<body>
+
+<nav class="tabs"><div class="inner" id="tabs"></div></nav>
+
+<main>
+<section class="tab" data-title="Intro">
+  <h2>The API changed on Friday. Your agent broke on Monday.</h2>
+  <p class="sub">Hand-written tools work for a demo. What happens with many apps, many tools and constant change?</p>
+  <div class="card step"><h3>Your support agent</h3><p>It checks orders, searches a database, opens GitHub issues and posts to Slack. You wrote every tool <b>by hand</b>.</p></div>
+  <div class="msg m-obs step"><span class="who">Friday</span>The orders team renames <code class="i">order_id</code> to <code class="i">orderNumber</code> in their API.</div>
+  <div class="msg m-final step"><span class="who">Monday</span>The tool still sends the old field. Order lookups fail.</div>
+  <div class="grid g2">
+    <div class="card step"><h3>📈 Tools multiply</h3><p>Every new system means new wrapper code, a new schema and new error handling.</p></div>
+    <div class="card step"><h3>🔁 Copies multiply</h3><p>The same tool gets rewritten for the chatbot, the IDE and the internal agent.</p></div>
+  </div>
+  <div class="callout  step"><b>Keeping all of this up to date by hand does not scale.</b></div>
+</section>
+
+<section class="tab" data-title="Manual work">
+  <h2>One tool by hand means three things to keep in sync</h2>
+  <p class="sub">The API call, the schema the model reads, and the code that connects them.</p>
+  <pre class="step" data-hl>
+import requests
+
+def get_order_status(order_id: str):             # 1. wrapper
+    r = requests.get("https://shop.example.com/orders",
+                     params={"order_id": order_id}, timeout=10)
+    r.raise_for_status()
+    return r.json()["status"]</pre>
+  <pre class="step" data-hl>
+SCHEMA = {                                        # 2. schema for the model
+    "name": "get_order_status",
+    "description": "Look up an order's status.",
+    "input_schema": {"type": "object",
+        "properties": {"order_id": {"type": "string"}},
+        "required": ["order_id"]}}
+
+TOOLS = {"get_order_status": get_order_status}    # 3. dispatch</pre>
+  <div class="formula step">M apps × N systems = up to M × N integrations<br>4 apps × 10 systems = up to 40 to maintain</div>
+  <div class="note step">Illustrative numbers. Shared libraries reduce the copying, but each app still needs wiring.</div>
+</section>
+
+<section class="tab" data-title="REST gap">
+  <h2>REST is good. It just wasn't designed for this.</h2>
+  <p class="sub">REST clients are usually written by a developer who read the docs first. An AI app needs to find and understand tools while it runs.</p>
+  <div class="grid g3">
+    <div class="card step"><h3>🔎 No standard discovery</h3><p>REST has no required way to ask: what can you do? OpenAPI helps, if it exists and is accurate.</p></div>
+    <div class="card step"><h3>📝 Docs aimed at developers</h3><p>Endpoint descriptions may not tell a model <b>when</b> to use them.</p></div>
+    <div class="card step"><h3>🧩 Every API differs</h3><p>Paths, auth, parameters, pagination and error formats vary.</p></div>
+    <div class="card step"><h3>🔧 Changes reach your code</h3><p>A renamed field can mean editing wrappers and schemas in each app.</p></div>
+    <div class="card step"><h3>🪜 Often low-level</h3><p>One user task may need several endpoint calls that someone has to chain.</p></div>
+    <div class="card step"><h3>🔐 Access wired per app</h3><p>Keys, permissions and approval steps get rebuilt again and again.</p></div>
+  </div>
+  <div class="callout  step"><b>The missing piece:</b> one standard way for AI apps to ask <i>what tools exist</i>, <i>what do they need</i> and <i>run this one</i>.</div>
+</section>
+
+<section class="tab" data-title="USB-C">
+  <h2>MCP: the USB Type-C port for AI apps</h2>
+  <p class="sub">One shape of connector, many devices.</p>
+  <div class="def step"><span class="k">Definition · MCP</span><b>Model Context Protocol</b> is an open standard for connecting AI applications to tools and data. Anthropic introduced it in late 2024.</div>
+  <div class="grid g2">
+    <div class="card step"><h3>🔌 Before a common port</h3><p>A different cable and adapter for each device.</p></div>
+    <div class="card step"><h3>✅ With USB-C</h3><p>One port shape. Laptop, phone and drive can share it.</p></div>
+  </div>
+  <table>
+    <tr><th>USB-C world</th><th>MCP world</th></tr>
+    <tr class="step"><td>Laptop</td><td>AI app (IDE, chat app, agent)</td></tr>
+    <tr class="step"><td>The port and its rules</td><td>The MCP protocol</td></tr>
+    <tr class="step"><td>Drive, monitor, phone</td><td>MCP servers: database, GitHub, Slack</td></tr>
+  </table>
+  <div class="formula step">M × N custom integrations → about M clients + N servers<br>4 × 10 = 40 → 4 + 10 = 14</div>
+  <div class="callout green step"><b>Write a server once, use it from compatible apps.</b> Someone still maintains it, but in one place.</div>
+</section>
+
+<section class="tab" data-title="Architecture">
+  <h2>Host, client, server</h2>
+  <p class="sub">Who talks to whom.</p>
+  <div class="flow chain">
+    <div class="node n-blue step"><span class="e">🖥️</span><div class="t">Host</div><div class="d">the AI app, with the LLM</div></div>
+    <div class="node n-purple step"><span class="e">🔗</span><div class="t">MCP client</div><div class="d">inside the host, one per server</div></div>
+    <div class="node n-green step"><span class="e">🧰</span><div class="t">MCP server</div><div class="d">offers capabilities</div></div>
+    <div class="node n-amber step"><span class="e">🗄️</span><div class="t">Real system</div><div class="d">database, REST API, files</div></div>
+  </div>
+  <div class="grid g3">
+    <div class="card step"><h3>🛠️ Tools</h3><p>Actions the model can ask to run, such as <code class="i">get_order_status</code>.</p></div>
+    <div class="card step"><h3>📄 Resources</h3><p>Data the app can read, such as a file or a database schema.</p></div>
+    <div class="card step"><h3>💬 Prompts</h3><p>Reusable templates the user can pick.</p></div>
+  </div>
+  <div class="grid g2">
+    <div class="card step"><h3>💻 stdio</h3><p>The host starts the server as a local process. Good for tools on your machine.</p></div>
+    <div class="card step"><h3>🌐 Streamable HTTP</h3><p>The server runs at a URL such as <code class="i">/mcp</code>. Good for shared, hosted servers.</p></div>
+  </div>
+  <div class="callout blue step"><b>MCP does not replace your API.</b> A server often calls that same REST API underneath.</div>
+</section>
+
+<section class="tab" data-title="Conversation">
+  <h2>First ask what exists, then call it</h2>
+  <p class="sub">Client and server exchange JSON-RPC 2.0 messages.</p>
+  <div class="msg m-user step"><span class="who">User</span>Where is order A42?</div>
+  <div class="msg m-act step"><span class="who">Client → server · tools/list</span>What tools do you have?</div>
+  <div class="msg m-obs step"><span class="who">Server → client</span>get_order_status, with its description and input schema.</div>
+  <div class="msg m-think step"><span class="who">Model</span>I need get_order_status with order_id A42.</div>
+  <pre class="step" data-hl="json">
+{"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+ "params": {"name": "get_order_status",
+            "arguments": {"order_id": "A42"}}}</pre>
+  <div class="msg m-final step"><span class="who">Answer (scripted)</span>Order A42 has shipped.</div>
+  <div class="callout  step"><b>A parameter gets renamed?</b> Update the server. Clients read the new schema from <code class="i">tools/list</code>, so app code often needs no change.</div>
+  <div class="note step">Simplified: the _meta field is omitted. The 2026-07-28 spec is stateless and removed the older initialize handshake, so older tutorials look different.</div>
+</section>
+
+<section class="tab" data-title="Use cases">
+  <h2>Where MCP is useful</h2>
+  <p class="sub">The same pattern, different servers.</p>
+  <div class="grid g3">
+    <div class="card step"><h3>👩‍💻 Coding in an IDE</h3><p>Read issues, search the repo, open a pull request.</p></div>
+    <div class="card step"><h3>📊 Data analysis</h3><p>Inspect a schema and run <b>read-only</b> SQL.</p></div>
+    <div class="card step"><h3>🏢 Company knowledge</h3><p>Search docs and tickets in tools such as Notion or Jira.</p></div>
+    <div class="card step"><h3>🚨 Debugging production</h3><p>Pull error reports from a service such as Sentry.</p></div>
+    <div class="card step"><h3>💬 Customer support</h3><p>Look up an order, then draft a reply.</p></div>
+    <div class="card step"><h3>🤖 Workflow agents</h3><p>Combine calendar, email and CRM servers, with approvals.</p></div>
+  </div>
+  <div class="def step"><span class="k">The ecosystem</span><b>Apps</b> such as Claude, ChatGPT, VS Code and Cursor · <b>Servers</b> from vendors and the community · <b>SDKs</b> to build your own · an official <b>MCP Registry</b> (in preview).</div>
+  <div class="note step">Support differs between apps. Check which features and transports yours supports.</div>
+</section>
+
+<section class="tab" data-title="MCP vs REST">
+  <h2>Different layers, often used together</h2>
+  <p class="sub">REST exposes a service. MCP presents capabilities to AI apps.</p>
+  <table>
+    <tr><th>Question</th><th>Direct REST integration</th><th>MCP</th></tr>
+    <tr class="step"><td><b>Built for</b></td><td>General program-to-program use</td><td>AI apps using tools and data</td></tr>
+    <tr class="step"><td><b>Finding capabilities</b></td><td>Docs, or OpenAPI if provided</td><td>Standard <code class="i">tools/list</code></td></tr>
+    <tr class="step"><td><b>Message style</b></td><td>HTTP methods on resources</td><td>JSON-RPC methods</td></tr>
+    <tr class="step"><td><b>Description for a model</b></td><td>You write or convert it</td><td>Part of each tool listing</td></tr>
+    <tr class="step"><td><b>Reuse across apps</b></td><td>Wiring per app or framework</td><td>One server, compatible clients</td></tr>
+    <tr class="step"><td><b>Backend changes</b></td><td>May need edits in each integration</td><td>Often fixed in the server only</td></tr>
+    <tr class="step"><td><b>Where it runs</b></td><td>Over HTTP</td><td>Local (stdio) or over HTTP</td></tr>
+    <tr class="step"><td><b>Authorisation</b></td><td>Varies by API</td><td>OAuth-based standard for HTTP</td></tr>
+    <tr class="step"><td><b>Best when</b></td><td>Your code knows exactly what to call</td><td>A model chooses among tools</td></tr>
+  </table>
+  <div class="callout  step"><b>Say it like this:</b> "MCP doesn't replace REST. It is a standard layer that lets AI apps discover and use what APIs and other systems offer."</div>
+</section>
+
+<section class="tab" data-title="Connect">
+  <h2>Connect to an existing MCP server</h2>
+  <p class="sub">Local server: give a command. Remote server: give a URL.</p>
+  <div class="card step"><h3>Option 1 · Claude Code in the terminal</h3><p>The local example uses the <code class="i">server.py</code> we build on the next slide.</p></div>
+  <pre class="step" data-hl>
+# local server over stdio
+claude mcp add --transport stdio shop -- python server.py
+
+# remote server over HTTP
+claude mcp add --transport http notion https://mcp.notion.com/mcp
+
+claude mcp list        # then type /mcp inside Claude Code</pre>
+  <div class="card step"><h3>Option 2 · a config file, <code class="i">.mcp.json</code> in the project root</h3><p>Claude Code reads it. VS Code Copilot documents the same top-level key.</p></div>
+  <pre class="step" data-hl="json">
+{
+  "mcpServers": {
+    "shop": {"type": "stdio", "command": "python",
+             "args": ["server.py"], "tools": ["*"]},
+    "remote": {"type": "http", "url": "https://mcp.example.com/mcp",
+               "tools": ["*"]}
+  }
+}</pre>
+  <div class="note step">The "tools" line is for Copilot. Cursor uses its own file, usually .cursor/mcp.json: check its current docs. example.com is a placeholder.</div>
+  <div class="callout  step"><b>Only add servers you trust.</b> A local server is a program running on your machine.</div>
+</section>
+
+<section class="tab" data-title="Build">
+  <h2>Create your own server</h2>
+  <p class="sub">A typed function with a docstring becomes a tool.</p>
+  <pre class="step" data-hl>
+pip install "mcp[cli]"      # Python SDK v2, use Python 3.11+</pre>
+  <pre class="step" data-hl>
+# server.py
+from mcp.server import MCPServer
+
+mcp = MCPServer("Shop")
+ORDERS = {"A42": "shipped", "B17": "packing"}   # example data
+
+@mcp.tool()
+def get_order_status(order_id: str) -&gt; str:
+    """Look up the status of an order by its ID."""
+    return ORDERS.get(order_id, "order not found")
+
+if __name__ == "__main__":
+    mcp.run()               # stdio by default</pre>
+  <div class="flow chain">
+    <div class="node n-blue step"><span class="e">🏷️</span><div class="t">Function name</div><div class="d">becomes the tool name</div></div>
+    <div class="node n-purple step"><span class="e">📝</span><div class="t">Docstring</div><div class="d">becomes the description</div></div>
+    <div class="node n-green step"><span class="e">🔤</span><div class="t">Type hints</div><div class="d">become the input schema</div></div>
+  </div>
+  <div class="card step"><h3>Test it before connecting a model</h3><p><code class="i">mcp dev server.py</code> opens the MCP Inspector, where you can list and call tools. It may need <code class="i">uv</code> and Node.js.</p></div>
+  <div class="note step">Older tutorials use FastMCP, the version 1 name. In stdio mode stdout carries the protocol, so send logs to stderr.</div>
+</section>
+
+<section class="tab" data-title="Host">
+  <h2>Host it so others can use it</h2>
+  <p class="sub">Switch to HTTP, test locally, then deploy safely.</p>
+  <pre class="step" data-hl>
+# 1. in server.py, replace mcp.run() with:
+mcp.run(transport="streamable-http", port=8000)
+# URL: http://127.0.0.1:8000/mcp</pre>
+  <div class="grid g2">
+  <pre class="step" data-hl>
+# 2. client.py: run in a second terminal
+import asyncio
+from mcp import Client
+
+async def main():
+    async with Client("http://127.0.0.1:8000/mcp") as client:
+        print(await client.list_tools())
+        print(await client.call_tool("get_order_status",
+                                     {"order_id": "A42"}))
+
+asyncio.run(main())</pre>
+  <pre class="step" data-hl>
+# 3. app.py: for deployment (use your own domain)
+from mcp.server.transport_security import TransportSecuritySettings
+from server import mcp
+
+security = TransportSecuritySettings(
+    allowed_hosts=["mcp.example.com", "mcp.example.com:*"])
+app = mcp.streamable_http_app(transport_security=security)
+
+# run:  uvicorn app:app --host 0.0.0.0 --port 8000</pre>
+  </div>
+  <div class="flow chain">
+    <div class="node n-blue step"><span class="e">📦</span><div class="t">Package</div><div class="d">code and dependencies</div></div>
+    <div class="node n-purple step"><span class="e">☁️</span><div class="t">Deploy</div><div class="d">VM or container host</div></div>
+    <div class="node n-green step"><span class="e">🔒</span><div class="t">Protect</div><div class="d">HTTPS and authorisation</div></div>
+    <div class="node n-amber step"><span class="e">🔗</span><div class="t">Share</div><div class="d">the /mcp URL</div></div>
+  </div>
+  <div class="callout  step"><b>These snippets have no authentication.</b> Add it before exposing real data. The SDK supports OAuth 2.1 token checks.</div>
+  <div class="grid g2">
+    <div class="card step"><h3>🔑 Least privilege</h3><p>Read-only database users, narrow scopes, validated inputs.</p></div>
+    <div class="card step"><h3>🧑‍⚖️ Human approval</h3><p>Confirm risky actions. Tool results can carry prompt injection, so don't trust them blindly.</p></div>
+  </div>
+  <div class="note step">MCP gives security rules and guidance, but the protocol cannot enforce them all. Your host and server must.</div>
+</section>
+
+<section class="tab" data-title="Recap">
+  <h2>Recap</h2>
+  <p class="sub">From hand-written wrappers to a shared standard.</p>
+  <div class="grid g3">
+    <div class="card step"><h3>1 · The problem</h3><p>Hand-maintained tools multiply and drift as APIs change.</p></div>
+    <div class="card step"><h3>2 · The standard</h3><p>MCP: a USB-C style port with discovery and calls.</p></div>
+    <div class="card step"><h3>3 · The difference</h3><p>REST exposes services. MCP presents them to AI apps.</p></div>
+    <div class="card step"><h3>4 · Connect</h3><p>A command for local servers, a URL for remote ones.</p></div>
+    <div class="card step"><h3>5 · Build</h3><p>A typed Python function with a docstring.</p></div>
+    <div class="card step"><h3>6 · Host safely</h3><p>HTTP, allowed hosts, authorisation, least privilege.</p></div>
+  </div>
+  <div class="callout  step"><b>Build the tool once. Let compatible AI apps discover it.</b></div>
+  <div class="callout blue step"><b>Next:</b> turn one tool you already wrote into an MCP server and connect it to your editor.</div>
+</section>
+
+</main>
+
+<div class="controls">
+  <button id="prev">← Back</button>
+  <button id="next" class="primary">Next →</button>
+  <div class="dots" id="dots"></div>
+  <span class="hint">→ / Space next &nbsp;·&nbsp; ← back &nbsp;·&nbsp; 1-9 jump &nbsp;·&nbsp; A show all &nbsp;·&nbsp; R reset slide</span>
+</div>
+
+<script src="shared/code.js"></script>
+<script src="shared/engine.js"></script>
+</body>
+</html>

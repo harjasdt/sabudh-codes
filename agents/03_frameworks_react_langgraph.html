@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frameworks, ReAct and LangGraph — Video 3</title>
+<link rel="stylesheet" href="shared/style.css">
+</head>
+<body>
+
+<nav class="tabs"><div class="inner" id="tabs"></div></nav>
+
+<main>
+<section class="tab" data-title="Intro">
+  <h2>Frameworks, ReAct and LangGraph</h2>
+  <p class="sub">You can write the agent loop in a dozen lines. So why do frameworks exist, and what pattern is the loop actually following?</p>
+  <div class="flow chain">
+    <div class="node n-blue step"><span class="e">🧩</span><div class="t">Frameworks</div><div class="d">who owns the loop</div></div>
+    <div class="node n-purple step"><span class="e">💭</span><div class="t">ReAct</div><div class="d">how the loop thinks</div></div>
+    <div class="node n-green step"><span class="e">🕸</span><div class="t">LangGraph</div><div class="d">stateful, multi-step workflows</div></div>
+    <div class="node n-amber step"><span class="e">🌍</span><div class="t">Real systems</div><div class="d">coding · data · support · autonomous</div></div>
+  </div>
+  <div class="callout step"><b>Hook:</b> a hand-written loop works for a demo. Production agents also need retries, approvals, persistence and a way to see what went wrong. That’s what these tools are for.</div>
+</section>
+
+<section class="tab" data-title="Frameworks">
+  <h2>Agent frameworks, explained</h2>
+  <p class="sub">They all wrap the same loop. They differ in how much they hide, and what extras they bring. Click each one.</p>
+  <div class="card step">
+    <div class="grid g2" style="grid-template-columns:230px 1fr;align-items:start">
+      <div class="chips col" id="fwChips"></div>
+      <div id="fwBody"></div>
+    </div>
+  </div>
+  <div class="note step">Snippets are minimal sketches from each project’s documented API. Library APIs change, so check the current docs before you run them.</div>
+</section>
+
+<section class="tab" data-title="How to choose">
+  <h2>How to choose</h2>
+  <p class="sub">Start from what you need, not from what’s popular.</p>
+  <table>
+    <tr><th>If you need…</th><th>Reach for</th></tr>
+    <tr class="step"><td>to learn how agents really work</td><td>The raw API loop</td></tr>
+    <tr class="step"><td>a quick single agent with tools</td><td>LangChain <code class="i">create_agent</code></td></tr>
+    <tr class="step"><td>branching, approvals, persistence, multi-agent</td><td>LangGraph</td></tr>
+    <tr class="step"><td>agent-to-agent handoffs and tracing</td><td>OpenAI Agents SDK</td></tr>
+    <tr class="step"><td>a coding or computer agent with built-in tools</td><td>Claude Agent SDK</td></tr>
+    <tr class="step"><td>a team of role-playing agents</td><td>CrewAI</td></tr>
+    <tr class="step"><td>agents over your documents and data</td><td>LlamaIndex</td></tr>
+    <tr class="step"><td>the same tools shared across many apps</td><td>MCP servers</td></tr>
+  </table>
+  <div class="callout step" style="margin-top:14px"><b>Don’t agonise.</b> The concepts transfer: tools, a loop, state. Picking a different framework later is a rewrite of wiring, not of ideas.</div>
+</section>
+
+<section class="tab" data-title="ReAct">
+  <h2>ReAct: Reason + Act</h2>
+  <p class="sub">The pattern behind the loop. Introduced by Yao et al. (2022).</p>
+  <div class="def step"><span class="k">Definition · ReAct</span>Interleave <b style="color:var(--purple)">reasoning</b> with <b style="color:var(--amber)">actions</b>. The model writes a thought, picks an action, reads the observation, and thinks again. Each observation corrects the next thought.</div>
+  <div class="flow chain">
+    <div class="node n-purple step"><div class="t">Thought</div><div class="d">what do I need next?</div></div>
+    <div class="node n-amber step"><div class="t">Action</div><div class="d">call a tool</div></div>
+    <div class="node n-green step"><div class="t">Observation</div><div class="d">read the result</div></div>
+    <div class="node n-purple step"><div class="t">Thought</div><div class="d">…repeat…</div></div>
+    <div class="node n-blue step"><div class="t">Final answer</div><div class="d">when done</div></div>
+  </div>
+  <div class="grid g3">
+    <div class="card step"><h3>🧠 Reason only</h3><p>Chain-of-thought alone can’t check facts. It can reason fluently from a wrong premise.</p></div>
+    <div class="card step"><h3>🖐 Act only</h3><p>Tool calls with no plan tend to thrash, repeat themselves, and lose the goal.</p></div>
+    <div class="card step"><h3>✨ ReAct</h3><p>Thinking decides which tool to call. Tool results ground the next thought.</p></div>
+  </div>
+  <pre class="step">Answer the question using these tools: search, calculator.
+
+Thought: what I need to figure out next
+Action: tool_name[input]
+Observation: (inserted by the system)
+... repeat Thought / Action / Observation ...
+Thought: I now know the answer
+Final Answer: the answer</pre>
+  <div class="callout step"><b>Today it’s structured.</b> The original ReAct was pure prompting with the text parsed by a program. Modern APIs use structured tool calls instead, and many models reason internally before calling a tool. The loop is the same. A LangChain or LangGraph “ReAct agent” is exactly this loop.</div>
+</section>
+
+<section class="tab" data-title="ReAct in action">
+  <h2>A ReAct trace</h2>
+  <p class="sub">A question that needs two lookups and a calculation. One step can’t answer it.</p>
+  <div class="msg m-user step"><span class="who">Question</span>The Eiffel Tower was finished how many years after the Statue of Liberty’s pedestal? Double that number.</div>
+  <div class="msg m-think step"><span class="who">Thought 1</span>Two facts needed: when the Eiffel Tower was completed, and when the pedestal was completed. Start with the Eiffel Tower.</div>
+  <div class="msg m-act step"><span class="who">Action 1</span><code>search("Eiffel Tower completion year")</code></div>
+  <div class="msg m-obs step"><span class="who">Observation 1</span><code>The Eiffel Tower was completed in 1889.</code></div>
+  <div class="msg m-think step"><span class="who">Thought 2</span>Got 1889. Now the pedestal.</div>
+  <div class="msg m-act step"><span class="who">Action 2</span><code>search("Statue of Liberty pedestal completion year")</code></div>
+  <div class="msg m-obs step"><span class="who">Observation 2</span><code>The pedestal was completed in 1886; the statue was dedicated on 28 October 1886.</code></div>
+  <div class="msg m-think step"><span class="who">Thought 3</span>1889 − 1886 = 3 years, doubled is 6. I’ll use the calculator rather than trust mental arithmetic.</div>
+  <div class="msg m-act step"><span class="who">Action 3</span><code>calculator("(1889 - 1886) * 2")</code></div>
+  <div class="msg m-obs step"><span class="who">Observation 3</span><code>6</code></div>
+  <div class="msg m-think step"><span class="who">Thought 4</span>I have everything I need. No more tools required.</div>
+  <div class="msg m-final step"><span class="who">Final answer</span>6. The Eiffel Tower (1889) was finished 3 years after the pedestal (1886), and 3 × 2 = 6.</div>
+  <div class="note step">Search results above are scripted for the demo.</div>
+</section>
+
+<section class="tab" data-title="LangGraph">
+  <h2>LangGraph: stateful workflows</h2>
+  <p class="sub">A hand-written <code class="i">while</code> loop breaks down once you need branching, retries, approvals and recovery. LangGraph models the agent as a graph with shared state.</p>
+  <div class="grid g3">
+    <div class="card step"><h3 style="color:var(--green)">State</h3><p>A typed object (e.g. the list of messages) passed through the whole graph. Every node reads it and returns updates.</p></div>
+    <div class="card step"><h3 style="color:var(--blue)">Nodes</h3><p>Plain Python functions: call the LLM, run tools, validate output. Each takes state and returns changes.</p></div>
+    <div class="card step"><h3 style="color:var(--amber)">Edges</h3><p>Who runs next. A <b>conditional edge</b> lets a function decide: tool requested? go to tools. Done? go to END.</p></div>
+  </div>
+  <div class="callout step"><b>Stateful execution</b> means the state is explicit, inspectable, and can be saved after every step. That’s what the next slide shows.</div>
+</section>
+
+<section class="tab" data-title="Graph run">
+  <h2>Run the graph, one node at a time</h2>
+  <p class="sub">The classic ReAct agent as a LangGraph. Press → and watch the state grow.</p>
+  <div class="grid g2" style="align-items:start;grid-template-columns:1fr 1fr">
+    <div class="card">
+      <svg viewBox="0 0 520 400" width="100%">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="arg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mkg" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <path class="gedge" id="e-s-a" d="M260 58 L260 100" marker-end="url(#ar)"/>
+        <path class="gedge" id="e-a-t" d="M330 158 C400 158 400 258 330 258" marker-end="url(#ar)"/>
+        <path class="gedge" id="e-t-a" d="M190 258 C120 258 120 158 190 158" marker-end="url(#ar)"/>
+        <path class="gedge" id="e-a-e" d="M260 188 L260 335" marker-end="url(#ar)" stroke-dasharray="5 5"/>
+        <text class="glabel" x="432" y="212">tool_calls?</text>
+        <text class="glabel" x="92" y="212">results</text>
+        <text class="glabel" x="312" y="300">no tool calls</text>
+        <g class="gnode" id="n-start"><rect x="210" y="14" width="100" height="44" rx="22"/><text x="260" y="42">START</text></g>
+        <g class="gnode" id="n-agent"><rect x="190" y="100" width="140" height="88" rx="14"/><text x="260" y="142">agent</text><text class="sub" x="260" y="164">LLM decides</text></g>
+        <g class="gnode" id="n-tools"><rect x="190" y="214" width="140" height="88" rx="14"/><text x="260" y="256">tools</text><text class="sub" x="260" y="278">run the function</text></g>
+        <g class="gnode" id="n-end"><rect x="210" y="335" width="100" height="44" rx="22"/><text x="260" y="363">END</text></g>
+      </svg>
+    </div>
+    <div id="lgCol">
+      <div class="card step lg" data-node="n-start"><h3>START</h3><p>User input is written into state.</p><div class="mem small"><code class="i">messages = [ Human: “Weather in Delhi?” ]</code></div></div>
+      <div class="card step lg" data-node="n-agent" data-edge="e-s-a"><h3>agent node</h3><p>The LLM reads the messages and returns a <code class="i">tool_call</code>.</p><div class="mem small"><code class="i">+ AI: tool_call get_weather(Delhi)</code></div></div>
+      <div class="card step lg" data-node="n-tools" data-edge="e-a-t"><h3>conditional edge → tools</h3><p>A tool call is present, so route to <b>tools</b>. <code class="i">ToolNode</code> runs the function.</p><div class="mem small"><code class="i">+ Tool: “31°C, hazy”</code></div></div>
+      <div class="card step lg" data-node="n-agent" data-edge="e-t-a"><h3>agent node, again</h3><p>The edge loops back. The LLM now sees the tool result and writes an answer.</p><div class="mem small"><code class="i">+ AI: “It’s 31°C and hazy in Delhi.”</code></div></div>
+      <div class="card step lg" data-node="n-end" data-edge="e-a-e"><h3>conditional edge → END</h3><p>No tool calls this time, so route to <b>END</b>. The final state is returned.</p><div class="mem small"><code class="i">messages: 4 items</code></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="tab" data-title="Graph in code">
+  <h2>That graph, in code</h2>
+  <pre class="step" data-hl>
+from langgraph.graph import StateGraph, MessagesState, START
+from langgraph.prebuilt import ToolNode, tools_condition
+
+llm_with_tools = llm.bind_tools(tools)
+
+def agent(state: MessagesState):
+    # the "think" step: the LLM reads all messages and may request tools
+    return {"messages": [llm_with_tools.invoke(state["messages"])]}
+
+g = StateGraph(MessagesState)
+g.add_node("agent", agent)
+g.add_node("tools", ToolNode(tools))            # runs the requested tool calls
+
+g.add_edge(START, "agent")
+g.add_conditional_edges("agent", tools_condition)   # → "tools" or END
+g.add_edge("tools", "agent")                        # loop back with results
+
+app = g.compile()
+app.invoke({"messages": [("user", "Weather in Delhi?")]})</pre>
+  <table>
+    <tr><th>What the graph gives you</th><th>What it means</th></tr>
+    <tr class="step"><td>Checkpointing</td><td>State saved after every step. Resume a crashed run, or continue a conversation across sessions with a thread ID.</td></tr>
+    <tr class="step"><td>Human-in-the-loop</td><td>Pause before a risky node, show the pending action, resume on approval.</td></tr>
+    <tr class="step"><td>Branching &amp; parallelism</td><td>Route by condition, fan out to several nodes, merge results into state.</td></tr>
+    <tr class="step"><td>Streaming</td><td>Stream each node’s update or each token so a UI can show progress.</td></tr>
+    <tr class="step"><td>Time travel</td><td>Inspect or rewind to an earlier checkpoint to debug.</td></tr>
+    <tr class="step"><td>Multi-agent</td><td>A node can be a whole sub-graph, so a supervisor can delegate to specialists.</td></tr>
+  </table>
+  <div class="callout blue step" style="margin-top:14px"><b>When to use it:</b> start with a prebuilt agent for a plain tool loop. Reach for a custom graph when you need a fixed workflow (plan → execute → verify), approvals, or several cooperating agents.</div>
+</section>
+
+<section class="tab" data-title="Real systems">
+  <h2>Real-world agentic systems</h2>
+  <p class="sub">Same skeleton, different toolbox, memory and autonomy.</p>
+  <div class="card step">
+    <div class="chips" id="wChips"></div>
+    <div id="wBody" style="margin-top:8px"></div>
+  </div>
+</section>
+
+<section class="tab" data-title="Autonomy">
+  <h2>Autonomy is a dial, not a switch</h2>
+  <div class="grid g4">
+    <div class="card step"><h3>🔗 Workflow</h3><p>Fixed steps; the LLM fills in the blanks. Most predictable.</p></div>
+    <div class="card step"><h3>🛤 Router</h3><p>The LLM picks which fixed path to take.</p></div>
+    <div class="card step"><h3>🔁 Tool loop</h3><p>The LLM chooses tools and iterates until done.</p></div>
+    <div class="card step"><h3>🚀 Autonomous</h3><p>Long-running, self-planning, little oversight. Highest risk.</p></div>
+  </div>
+  <div class="callout step"><b>Rule of thumb:</b> use the <i>least</i> autonomy that solves the problem. Each extra degree of freedom costs predictability, latency, money and testability.</div>
+  <div class="grid g3">
+    <div class="card step"><h3>💸 Cost &amp; latency</h3><p>Each loop iteration is another LLM call over a growing context. Cap the number of steps.</p></div>
+    <div class="card step"><h3>🛡 Safety</h3><p>Least-privilege tools, sandboxed execution, human approval for irreversible actions.</p></div>
+    <div class="card step"><h3>🔍 Observability</h3><p>Log every thought, tool call and result. You can’t fix what you can’t replay.</p></div>
+  </div>
+</section>
+
+<section class="tab" data-title="Recap">
+  <h2>Recap</h2>
+  <div class="grid g2">
+    <div class="card step"><h3>1 · Frameworks own the loop</h3><p>Same concepts everywhere. Pick by need: control, speed, workflow or ecosystem.</p></div>
+    <div class="card step"><h3>2 · ReAct is the loop’s pattern</h3><p>Thought → action → observation, repeated, with each result grounding the next thought.</p></div>
+    <div class="card step"><h3>3 · LangGraph makes state explicit</h3><p>Nodes, edges and shared state give you checkpoints, approvals and branching.</p></div>
+    <div class="card step"><h3>4 · Use the least autonomy that works</h3><p>Bound the tools, cap the steps, log everything.</p></div>
+  </div>
+  <div class="callout step"><b>Concepts first, frameworks second.</b></div>
+  <div class="callout blue step"><b>Next:</b> the coding notebook. We’ll build a tool, bind it to a model, run the loop by hand, then rebuild it with LangChain and LangGraph.</div>
+</section>
+</main>
+
+<div class="controls">
+  <button id="prev">← Back</button>
+  <button id="next" class="primary">Next →</button>
+  <div class="dots" id="dots"></div>
+  <span class="hint">→ / Space next &nbsp;·&nbsp; ← back &nbsp;·&nbsp; 1-9 jump &nbsp;·&nbsp; A show all &nbsp;·&nbsp; R reset slide</span>
+</div>
+
+<script src="shared/code.js"></script>
+<script src="shared/engine.js"></script>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function each(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
+
+  /* ---- frameworks ---- */
+  var FW = [
+    { k: 'Raw API loop', lv: 'Lowest level · full control', what: 'No framework. You call the provider SDK, check whether the model asked for a tool, run it, and loop.', best: 'Learning how agents really work, or when you need total control.', watch: 'You write and maintain the plumbing: message history, errors, retries, limits.',
+      c: 'while response.stop_reason == "tool_use":\n    results = run_tools(response)             # you execute\n    messages += [assistant_msg(response), results]\n    response = client.messages.create(\n        model=MODEL, tools=TOOLS, messages=messages)' },
+    { k: 'LangChain', lv: 'High level · fast start', what: 'One interface over many model providers, plus a prebuilt agent. Define tools, call <code class="i">create_agent</code>, done.', best: 'A working tool-using agent quickly, and swapping models easily.', watch: 'Simple loops only. For branching, approvals or persistence, drop down to LangGraph.',
+      c: 'from langchain.agents import create_agent\n\nagent = create_agent(\n    "anthropic:claude-sonnet-5-5",\n    tools=[get_weather],\n)\nagent.invoke({"messages": [{"role": "user", "content": "Weather in Delhi?"}]})' },
+    { k: 'LangGraph', lv: 'Mid level · explicit workflows', what: 'Model the agent as a graph: shared state, nodes (functions) and edges (who runs next). LangChain agents run on top of it.', best: 'Branching, human approval, retries, long-running state, multi-agent systems.', watch: 'More code to write. Skip it if a plain tool loop is enough.',
+      c: 'from langgraph.graph import StateGraph, MessagesState, START\nfrom langgraph.prebuilt import ToolNode, tools_condition\n\ng = StateGraph(MessagesState)\ng.add_node("agent", agent)            # your function that calls the LLM\ng.add_node("tools", ToolNode(tools))\ng.add_edge(START, "agent")\ng.add_conditional_edges("agent", tools_condition)\ng.add_edge("tools", "agent")\napp = g.compile()' },
+    { k: 'OpenAI Agents SDK', lv: 'High level · handoffs + guardrails', what: 'A lightweight SDK built around agents, tools, <b>handoffs</b> between agents, guardrails and tracing.', best: 'Multi-agent handoffs (a triage agent passing to a specialist) with built-in tracing.', watch: 'Built around OpenAI’s APIs. Other models can be used through adapters, so check the current docs.',
+      c: 'from agents import Agent, Runner, function_tool\n\n@function_tool\ndef get_weather(city: str) -> str:\n    """Get current weather for a city."""\n    return f"{city}: 31°C, hazy"\n\nagent = Agent(name="Assistant", instructions="Be helpful.", tools=[get_weather])\nprint(Runner.run_sync(agent, "Weather in Delhi?").final_output)' },
+    { k: 'Claude Agent SDK', lv: 'Harness · batteries included', what: 'The agent harness behind Claude Code, as a library. Ships with built-in tools (read and edit files, run shell, search) and a permission system.', best: 'Coding, file and computer agents where you want ready-made tools and permission prompts.', watch: 'Powerful by default. Restrict <code class="i">allowed_tools</code> and permissions deliberately.',
+      c: 'from claude_agent_sdk import query, ClaudeAgentOptions\n\nasync for message in query(\n    prompt="Find and fix the failing test",\n    options=ClaudeAgentOptions(allowed_tools=["Read", "Edit", "Bash"]),\n):\n    print(message)' },
+    { k: 'CrewAI', lv: 'High level · role-based teams', what: 'Describe a <b>crew</b> of agents, each with a role, goal and backstory, then give them tasks to complete together.', best: 'Research and content pipelines that map to team roles (researcher, writer, reviewer).', watch: 'Role prompts can hide what is really happening. Watch cost and loops.',
+      c: 'from crewai import Agent, Task, Crew\n\nresearcher = Agent(role="Researcher", goal="Find facts", backstory="Careful analyst", tools=[search])\ntask = Task(description="Research agent frameworks", expected_output="A short report", agent=researcher)\nresult = Crew(agents=[researcher], tasks=[task]).kickoff()' },
+    { k: 'LlamaIndex', lv: 'Data-first · agents over your docs', what: 'Started as a RAG toolkit. It now also has agents that use query engines, retrievers and ordinary functions as tools.', best: 'Agents whose main job is reasoning over your documents and data sources.', watch: 'Overlaps with LangChain. Pick one stack per project to keep it simple.',
+      c: 'from llama_index.core.agent.workflow import FunctionAgent\n\nagent = FunctionAgent(\n    tools=[get_weather],\n    llm=llm,\n    system_prompt="You are a helpful assistant.",\n)\nresponse = await agent.run("Weather in Delhi?")' },
+    { k: 'MCP', lv: 'Standard · not a framework', what: 'Model Context Protocol: a standard way to expose tools. Write a tool server once, and any MCP-capable agent or app can use it.', best: 'Sharing the same tools across IDEs, assistants and your own agents without rewriting them.', watch: 'It’s a protocol. You still need an agent or framework to run the loop.',
+      c: 'from mcp.server.fastmcp import FastMCP\n\nmcp = FastMCP("orders")\n\n@mcp.tool()\ndef get_order_status(order_id: str) -> str:\n    """Look up an order\'s status."""\n    return "shipped"\n\nmcp.run()' }
+  ];
+  function showFW(i) {
+    var f = FW[i];
+    each('#fwChips .chip', function (c, n) { c.classList.toggle('on', n === i); });
+    $('fwBody').innerHTML = '<div class="lbl">' + f.lv + '</div><h3 style="margin:0 0 6px">' + f.k + '</h3><p>' + f.what + '</p>' +
+      '<div class="grid g2" style="margin-bottom:10px"><div class="card" style="margin:0"><div class="lbl" style="color:var(--green)">Best for</div>' + f.best + '</div><div class="card" style="margin:0"><div class="lbl" style="color:var(--amber)">Watch out</div>' + f.watch + '</div></div>' +
+      '<pre>' + hl(f.c) + '</pre>';
+  }
+  FW.forEach(function (f, i) {
+    var b = document.createElement('button'); b.className = 'chip'; b.textContent = f.k;
+    b.addEventListener('click', function () { showFW(i); }); $('fwChips').appendChild(b);
+  });
+  showFW(0);
+
+  /* ---- graph highlight follows the revealed step ---- */
+  var lg = [].slice.call(document.querySelectorAll('#lgCol .lg'));
+  function paintGraph() {
+    var last = -1; lg.forEach(function (s, i) { if (s.classList.contains('show')) last = i; });
+    each('.gnode', function (n) { n.classList.remove('on'); });
+    each('.gedge', function (e) { e.classList.remove('on'); e.setAttribute('marker-end', 'url(#ar)'); });
+    if (last < 0) return;
+    var s = lg[last], n = $(s.getAttribute('data-node')), eid = s.getAttribute('data-edge');
+    if (n) n.classList.add('on');
+    if (eid) { var e = $(eid); e.classList.add('on'); e.setAttribute('marker-end', 'url(#arg)'); }
+  }
+  lg.forEach(function (s) { new MutationObserver(paintGraph).observe(s, { attributes: true, attributeFilter: ['class'] }); });
+
+  /* ---- real-world systems ---- */
+  var W = [
+    { k: '💻 Coding agents', ex: 'Claude Code · Cursor · Devin · GitHub Copilot agent', goal: 'Take a ticket (“fix this failing test”) and produce a working change.', tools: ['read_file', 'edit_file', 'run_shell', 'run_tests', 'grep', 'git'], loop: 'Read code → hypothesise → edit → run tests → read the failure → fix → repeat until green.', mem: 'Repo files, conversation, project notes, git history.', risk: 'Destructive shell commands, or edits that pass weak tests. Use sandboxes, permission prompts and diff review.', why: 'Tests give a crisp, automatic success signal, which is a big reason coding agents are among the most mature.' },
+    { k: '📊 Data agents', ex: 'Text-to-SQL analysts · notebook copilots · BI assistants', goal: 'Answer a business question (“why did revenue dip in March?”) from real data.', tools: ['list_tables', 'run_sql (read-only)', 'run_python', 'make_chart'], loop: 'Inspect schema → write SQL → run → sanity-check → refine → chart → explain.', mem: 'Schema docs, past queries, a business glossary (what counts as an “active user”).', risk: 'Plausible but wrong queries, silent bad joins, leaking sensitive columns. Use read-only roles, row limits, and show the SQL.', why: 'SQL errors and odd results are observations the agent can read and correct.' },
+    { k: '🎧 Support bots', ex: 'E-commerce · banking · SaaS support agents', goal: 'Resolve a customer issue (“where’s my order?”, “refund this”) end to end.', tools: ['search_knowledge_base', 'lookup_order', 'issue_refund', 'create_ticket', 'handoff_to_human'], loop: 'Understand intent → retrieve policy → look up account → act or answer → confirm → escalate if unsure.', mem: 'Conversation history, customer profile, ticket history, policy documents (RAG).', risk: 'Promising refunds it shouldn’t, or inventing policy. Use refund limits, grounded answers with citations, and human approval for money.', why: 'Usually a workflow or router with a bounded toolset. High autonomy is rarely needed.' },
+    { k: '🚀 Autonomous workflows', ex: 'Deep research · ops automation · multi-agent pipelines', goal: 'Pursue a broad goal over minutes to hours with little supervision.', tools: ['browse_web', 'spawn_subagent', 'write_report', 'schedule_task', 'call_any_api'], loop: 'Plan → delegate to sub-agents → gather → critique → re-plan → synthesise. Often a supervisor and workers in a graph.', mem: 'Long-running state with checkpoints, a scratchpad or notes file, a shared knowledge store.', risk: 'Compounding errors, runaway cost, goal drift. Use step and budget caps, checkpoints, logging, and approval gates.', why: 'Needs stateful orchestration (persistence, retries, observability), which is what LangGraph provides.' }
+  ];
+  function showW(i) {
+    var w = W[i];
+    each('#wChips .chip', function (c, n) { c.classList.toggle('on', n === i); });
+    $('wBody').innerHTML = '<div class="lbl">' + w.ex + '</div><p><b>Goal:</b> ' + w.goal + '</p>' +
+      '<div class="lbl">Tools</div><div style="margin-bottom:10px">' + w.tools.map(function (t) { return '<span class="pill p-amber" style="margin:0 6px 6px 0">' + t + '</span>'; }).join('') + '</div>' +
+      '<div class="grid g2"><div class="card" style="margin:0"><div class="lbl">The loop</div>' + w.loop + '</div><div class="card" style="margin:0"><div class="lbl">Memory</div>' + w.mem + '</div>' +
+      '<div class="card" style="margin:0"><div class="lbl" style="color:var(--red)">Main risks</div>' + w.risk + '</div><div class="card" style="margin:0"><div class="lbl" style="color:var(--green)">Why it works</div>' + w.why + '</div></div>';
+  }
+  W.forEach(function (w, i) {
+    var b = document.createElement('button'); b.className = 'chip'; b.textContent = w.k;
+    b.addEventListener('click', function () { showW(i); }); $('wChips').appendChild(b);
+  });
+  showW(0);
+})();
+</script>
+</body>
+</html>

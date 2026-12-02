@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tools: What, How, and Wiring Them to Agents — Video 2</title>
+<link rel="stylesheet" href="shared/style.css">
+</head>
+<body>
+
+<nav class="tabs"><div class="inner" id="tabs"></div></nav>
+
+<main>
+<section class="tab" data-title="Intro">
+  <h2>Tools: how an agent acts</h2>
+  <p class="sub">Last video: an agent is an LLM that can decide and do. The “do” part is tools. Here’s what they are and how to build one.</p>
+  <div class="def step"><span class="k">Definition · tool</span>A function the agent is allowed to call. If you can write a Python function, you can give an agent a new ability.</div>
+  <div class="flow chain">
+    <div class="node n-blue step"><span class="e">🧰</span><div class="t">What tools can do</div><div class="d">read · compute · act</div></div>
+    <div class="node n-purple step"><span class="e">🔨</span><div class="t">Build a tool</div><div class="d">name · description · schema</div></div>
+    <div class="node n-amber step"><span class="e">🤝</span><div class="t">The API handshake</div><div class="d">model asks, you run</div></div>
+    <div class="node n-green step"><span class="e">🤖</span><div class="t">Link to an agent</div><div class="d">by hand, then with a framework</div></div>
+  </div>
+</section>
+
+<section class="tab" data-title="What tools do">
+  <h2>What can tools do?</h2>
+  <p class="sub">Every tool falls into one of three buckets, and the risk climbs from left to right.</p>
+  <div class="grid g3">
+    <div class="card step"><h3 style="color:var(--green)">📖 Read</h3><p><b>Fetch information</b> without changing anything.</p><p class="muted small">Web search · read-only SQL · read a file · weather API · search your documents (RAG as a tool)</p><div class="risk"><i style="width:25%;background:var(--green)"></i></div><span class="small muted">Low risk</span></div>
+    <div class="card step"><h3 style="color:var(--amber)">🧮 Compute</h3><p><b>Do work an LLM is bad at:</b> exact maths, data crunching, running code.</p><p class="muted small">Calculator · Python interpreter · chart maker · unit converter · data-frame ops</p><div class="risk"><i style="width:55%;background:var(--amber)"></i></div><span class="small muted">Medium risk · sandbox anything that runs code</span></div>
+    <div class="card step"><h3 style="color:var(--red)">✋ Act</h3><p><b>Change the world.</b> This is what lets an agent act on your behalf.</p><p class="muted small">Send email · create calendar event · issue refund · book flight · push code · deploy</p><div class="risk"><i style="width:92%;background:var(--red)"></i></div><span class="small muted">High risk · add limits and human approval</span></div>
+  </div>
+  <div class="callout step"><b>Design rule:</b> give an agent the <i>least</i> powerful tools that get the job done. Read tools are cheap to trust. Act tools deserve guardrails.</div>
+</section>
+
+<section class="tab" data-title="Use cases">
+  <h2>Same agent, different toolbox</h2>
+  <p class="sub">Pick a use case to see what the agent is asked, which tools it needs, and what happens.</p>
+  <div class="card step">
+    <div class="chips" id="ucChips"></div>
+    <div id="ucBody" style="margin-top:8px"></div>
+  </div>
+  <div class="callout blue step"><b>Notice:</b> the loop never changes. Only the tools do.</div>
+</section>
+
+<section class="tab" data-title="Anatomy">
+  <h2>Anatomy of a tool</h2>
+  <p class="sub">The model never sees your code. It only sees three things.</p>
+  <div class="grid g3">
+    <div class="card step"><h3 style="color:var(--blue)">name</h3><p><code class="i">get_order_status</code></p><p class="muted small">Short, verb-first, unambiguous.</p></div>
+    <div class="card step"><h3 style="color:var(--green)">description</h3><p>“Look up the current status of an order by its order ID.”</p><p class="muted small">Tells the model <i>when</i> to reach for it.</p></div>
+    <div class="card step"><h3 style="color:var(--amber)">input schema</h3><p>JSON Schema: which arguments, which types, which are required.</p><p class="muted small">Generated from type hints.</p></div>
+  </div>
+  <div class="grid g2">
+    <div class="ans bad step"><div class="lab">VAGUE DESCRIPTION</div><code>"Does stuff with orders."</code><br>The model can’t tell when to call it, or what it returns.</div>
+    <div class="ans good step"><div class="lab">CLEAR DESCRIPTION</div><code>"Look up the current status and delivery date of an order. Use when the customer asks where their order is. Needs the order ID."</code></div>
+  </div>
+  <div class="callout step"><b>The description is a prompt.</b> It’s the only thing telling the model what the tool is for. Write it like instructions to a new colleague.</div>
+</section>
+
+<section class="tab" data-title="Build one">
+  <h2>Build a tool, live</h2>
+  <p class="sub">Edit the fields. Left: the Python you write. Right: the JSON the model actually receives.</p>
+  <div class="card step">
+    <div class="grid g2" style="align-items:start">
+      <div>
+        <label class="field"><span>Function name</span><input type="text" id="tbName" value="get_order_status"></label>
+        <label class="field"><span>Description (the model reads this)</span><input type="text" id="tbDesc" value="Look up the current status of a customer order by its order ID."></label>
+        <div class="grid g2" style="margin:0">
+          <label class="field"><span>Parameter</span><input type="text" id="tbParam" value="order_id"></label>
+          <label class="field"><span>Type</span><select id="tbType"><option>str</option><option>int</option><option>float</option><option>bool</option></select></label>
+        </div>
+        <div class="msg" id="tbHint" style="margin:6px 0 0"></div>
+      </div>
+      <div>
+        <div class="lbl">Python · what you write</div><pre id="tbCode"></pre>
+        <div class="lbl">JSON schema · what the model sees</div><pre id="tbSchema"></pre>
+      </div>
+    </div>
+  </div>
+  <div class="callout blue step"><b>Docstring → description. Type hints → schema.</b> That’s why a clear docstring and typed parameters matter: they are the whole interface.</div>
+</section>
+
+<section class="tab" data-title="API handshake">
+  <h2>How the model asks for a tool</h2>
+  <p class="sub">Five steps. The model never runs anything. It <i>asks</i>, and your code runs it.</p>
+  <div class="card step"><h3>1 · You define the tools <span class="pill p-blue">you → API</span></h3><p>Send tool definitions with the user’s message.</p>
+<pre data-hl="json">{
+  "model": "claude-sonnet-5-5",
+  "max_tokens": 1024,
+  "tools": [{
+    "name": "get_weather",
+    "description": "Get current weather for a city.",
+    "input_schema": { "type": "object", "properties": { "city": { "type": "string" } }, "required": ["city"] }
+  }],
+  "messages": [{ "role": "user", "content": "What's the weather in Delhi?" }]
+}</pre></div>
+  <div class="card step"><h3>2 · The model requests a call <span class="pill p-purple">API → you</span></h3><p><code class="i">stop_reason: "tool_use"</code> means the model is paused, waiting for you. Nothing has run yet.</p>
+<pre data-hl="json">{
+  "stop_reason": "tool_use",
+  "content": [
+    { "type": "text", "text": "I'll check the weather." },
+    { "type": "tool_use", "id": "toolu_01A", "name": "get_weather", "input": { "city": "Delhi" } }
+  ]
+}</pre></div>
+  <div class="card step"><h3>3 · Your code executes it <span class="pill p-amber">your code</span></h3><p>The only place real side effects happen, so validate the arguments here like any user input.</p>
+<pre data-hl>
+for block in response.content:
+    if block.type == "tool_use":
+        fn = TOOLS[block.name]          # registry: name → function
+        result = fn(**block.input)      # get_weather(city="Delhi") → "31°C, hazy"</pre></div>
+  <div class="card step"><h3>4 · You return the result <span class="pill p-blue">you → API</span></h3><p>Send a <code class="i">tool_result</code> linked by <code class="i">tool_use_id</code>, with the earlier messages too. The API is stateless, so <i>you</i> hold the memory.</p>
+<pre data-hl="json">{
+  "role": "user",
+  "content": [{ "type": "tool_result", "tool_use_id": "toolu_01A", "content": "31°C, hazy" }]
+}</pre></div>
+  <div class="card step"><h3>5 · The model answers <span class="pill p-purple">API → you</span></h3><p><code class="i">stop_reason: "end_turn"</code>. If it had wanted another tool, you’d loop back to step 2. <b>That repetition is the agent loop.</b></p>
+<pre data-hl="json">{ "stop_reason": "end_turn", "content": [{ "type": "text", "text": "It's 31°C and hazy in Delhi right now." }] }</pre></div>
+  <div class="callout blue step"><b>Format note:</b> shown in the Anthropic Messages API format. OpenAI and others use different field names (<code class="i">tool_calls</code>, a <code class="i">tool</code> role) but the same five-step idea. Also, some providers offer <i>server-side</i> tools such as web search, which run on their side. For your own functions, your code is always the executor.</div>
+</section>
+
+<section class="tab" data-title="Give it to the model">
+  <h2>In LangChain: three small steps</h2>
+  <p class="sub">LangChain turns the handshake into a decorator and a method call.</p>
+  <div class="card step"><h3>1 · Define the tool</h3><p>A normal function plus <code class="i">@tool</code>.</p>
+<pre data-hl>
+from langchain_core.tools import tool
+
+@tool
+def get_weather(city: str) -> str:
+    """Get current weather for a city."""
+    return f"{city}: 31°C, hazy"</pre></div>
+  <div class="card step"><h3>2 · Bind it to the model</h3><p><code class="i">bind_tools</code> sends the schemas with every request. When the model wants one, the reply carries <code class="i">tool_calls</code> instead of text.</p>
+<pre data-hl>
+from langchain.chat_models import init_chat_model
+
+llm = init_chat_model("anthropic:claude-sonnet-5-5")
+llm_with_tools = llm.bind_tools([get_weather])
+
+msg = llm_with_tools.invoke("Weather in Delhi?")
+print(msg.tool_calls)
+# [{'name': 'get_weather', 'args': {'city': 'Delhi'}, 'id': '...'}]</pre></div>
+  <div class="card step"><h3>3 · Run what it asked for</h3><p>The model only <i>requested</i> the call. Your code runs it and sends the result back.</p>
+<pre data-hl>
+for call in msg.tool_calls:
+    result = get_weather.invoke(call["args"])    # YOUR code runs it
+    print(result)                                 # 31°C, hazy</pre></div>
+  <div class="callout step"><b>Do those three steps in a loop and you have an agent.</b> That’s next.</div>
+</section>
+
+<section class="tab" data-title="Link to an agent">
+  <h2>Link the tools to an agent</h2>
+  <p class="sub">An agent is step 3 wrapped in a loop. Write the loop yourself, or let a framework own it.</p>
+  <div class="grid g2">
+    <div class="step"><div class="lbl">The loop, by hand</div>
+<pre data-hl>
+from langchain_core.messages import ToolMessage
+
+tools_by_name = {t.name: t for t in tools}
+messages = [("user", "Where is order 1234?")]
+
+while True:
+    ai = llm_with_tools.invoke(messages)
+    messages.append(ai)
+    if not ai.tool_calls:           # model is done
+        break
+    for call in ai.tool_calls:      # run each requested tool
+        out = tools_by_name[call["name"]].invoke(call["args"])
+        messages.append(ToolMessage(out, tool_call_id=call["id"]))
+
+print(ai.content)</pre></div>
+    <div class="step"><div class="lbl">The same thing, with a framework</div>
+<pre data-hl>
+from langchain.agents import create_agent
+
+agent = create_agent(
+    "anthropic:claude-sonnet-5-5",
+    tools=[get_order_status, issue_refund],
+    system_prompt="You are a helpful support agent.",
+)
+
+result = agent.invoke(
+    {"messages": [{"role": "user", "content": "Where is order 1234?"}]}
+)
+print(result["messages"][-1].content)</pre></div>
+  </div>
+  <div class="callout blue step"><b>Same tools, same model, same loop.</b> The framework owns the plumbing: the message list, executing tool calls, error handling and stopping. Next video: which framework to pick.</div>
+</section>
+
+<section class="tab" data-title="Pitfalls">
+  <h2>Where tool use goes wrong</h2>
+  <div class="grid g2">
+    <div class="card step"><h3>🎯 Vague descriptions</h3><p>“Does stuff with data” gives the model nothing to decide on. Say what it does <i>and</i> when to use it.</p></div>
+    <div class="card step"><h3>💥 Raw exceptions</h3><p>Return errors as readable text so the model can recover and retry with different arguments.</p></div>
+    <div class="card step"><h3>🧰 Too many tools</h3><p>Selection gets worse as the list grows. Keep the toolbox small and focused, and split into specialist agents if it keeps growing.</p></div>
+    <div class="card step"><h3>🔓 Trusting arguments</h3><p>Arguments come from a model. Validate them like user input, especially for shell, SQL and file paths.</p></div>
+  </div>
+  <div class="callout step"><b>Loops need limits.</b> Set a maximum number of steps, and require human approval for irreversible actions such as refunds, deletes and deploys.</div>
+</section>
+
+<section class="tab" data-title="Recap">
+  <h2>Recap</h2>
+  <div class="grid g2">
+    <div class="card step"><h3>1 · Tools are functions</h3><p>Read, compute or act. The more it can change, the more guardrails it needs.</p></div>
+    <div class="card step"><h3>2 · A tool is name + description + schema</h3><p>The description is a prompt. Write it carefully.</p></div>
+    <div class="card step"><h3>3 · The model asks, you run</h3><p>It returns a structured request. Your code executes and reports back.</p></div>
+    <div class="card step"><h3>4 · A loop turns that into an agent</h3><p>Write it by hand or let a framework do it.</p></div>
+  </div>
+  <div class="callout step"><b>Tools are the hands. The loop is what keeps them moving.</b></div>
+  <div class="callout blue step"><b>Next:</b> frameworks, then ReAct, the thinking pattern behind the loop, and LangGraph for stateful, multi-step workflows.</div>
+</section>
+</main>
+
+<div class="controls">
+  <button id="prev">← Back</button>
+  <button id="next" class="primary">Next →</button>
+  <div class="dots" id="dots"></div>
+  <span class="hint">→ / Space next &nbsp;·&nbsp; ← back &nbsp;·&nbsp; 1-9 jump &nbsp;·&nbsp; A show all &nbsp;·&nbsp; R reset slide</span>
+</div>
+
+<script src="shared/code.js"></script>
+<script src="shared/engine.js"></script>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+
+  /* ---- use cases ---- */
+  var UC = [
+    { k: '💻 Coding', p: '“Fix the failing test in auth.py”', t: ['read_file', 'edit_file', 'run_tests', 'run_shell', 'git'], o: 'Reads the code, edits it, runs the tests, reads the failure and tries again until it’s green.' },
+    { k: '📊 Data analyst', p: '“Why did revenue dip in March?”', t: ['list_tables', 'run_sql', 'run_python', 'make_chart'], o: 'Inspects the schema, writes SQL, sanity-checks the numbers, charts the trend and explains the cause.' },
+    { k: '🎧 Support', p: '“Where is my order? Refund it if it’s late.”', t: ['search_kb', 'get_order_status', 'issue_refund', 'handoff_to_human'], o: 'Checks the order and the policy, refunds if eligible, and escalates to a human when unsure.' },
+    { k: '✈️ Travel', p: '“Book me Delhi → Goa next Friday, under ₹8,000”', t: ['search_flights', 'check_calendar', 'book_flight', 'send_confirmation'], o: 'Searches fares, avoids calendar clashes, books the best match and emails the itinerary.' },
+    { k: '📅 Assistant', p: '“Reschedule tomorrow’s meetings, I’m sick”', t: ['list_events', 'update_event', 'send_email'], o: 'Finds tomorrow’s events, proposes new slots, and emails attendees after your approval.' },
+    { k: '🛠 DevOps', p: '“The API is slow. Find out why.”', t: ['query_logs', 'get_metrics', 'restart_service', 'create_ticket'], o: 'Pulls logs and metrics, finds the failing service, proposes a restart, and files a ticket.' }
+  ];
+  function showUC(i) {
+    var u = UC[i];
+    Array.prototype.forEach.call(document.querySelectorAll('#ucChips .chip'), function (c, n) { c.classList.toggle('on', n === i); });
+    $('ucBody').innerHTML = '<div class="msg m-user"><span class="who">User asks</span>' + u.p + '</div>' +
+      '<div class="lbl" style="margin-top:12px">Tools the agent uses</div><div>' + u.t.map(function (t) { return '<span class="pill p-amber" style="margin:0 6px 6px 0">' + t + '</span>'; }).join('') + '</div>' +
+      '<div class="msg m-final" style="margin-top:10px"><span class="who">What happens</span>' + u.o + '</div>';
+  }
+  UC.forEach(function (u, i) {
+    var b = document.createElement('button'); b.className = 'chip'; b.textContent = u.k;
+    b.addEventListener('click', function () { showUC(i); }); $('ucChips').appendChild(b);
+  });
+  showUC(0);
+
+  /* ---- tool builder ---- */
+  function snake(s, d) { return (s || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || d; }
+  var JT = { str: 'string', int: 'integer', float: 'number', bool: 'boolean' };
+  function gen() {
+    var name = snake($('tbName').value, 'my_tool'), p = snake($('tbParam').value, 'arg'), ty = $('tbType').value;
+    var desc = $('tbDesc').value.trim().replace(/"/g, "'");
+    $('tbCode').innerHTML = hl('from langchain_core.tools import tool\n\n@tool\ndef ' + name + '(' + p + ': ' + ty + ') -> str:\n    """' + desc + '"""\n    # your real logic goes here\n    return "..."');
+    var props = {}; props[p] = { type: JT[ty] };
+    $('tbSchema').innerHTML = hlJSON({ name: name, description: desc, input_schema: { type: 'object', properties: props, required: [p] } });
+    var h = $('tbHint'), vague = desc.length < 25;
+    h.className = 'msg ' + (vague ? 'm-act' : 'm-obs');
+    h.innerHTML = vague ? '<span class="who">Too vague</span>Say what the tool does <i>and</i> what it needs. The model decides from this text alone.'
+                        : '<span class="who">Good</span>Clear description. The model can tell when to call it and what to pass.';
+  }
+  ['tbName', 'tbDesc', 'tbParam', 'tbType'].forEach(function (id) { $(id).addEventListener('input', gen); });
+  gen();
+})();
+</script>
+</body>
+</html>

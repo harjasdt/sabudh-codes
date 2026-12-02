@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From LLM to Agent — Video 1</title>
+<link rel="stylesheet" href="shared/style.css">
+</head>
+<body>
+
+<nav class="tabs"><div class="inner" id="tabs"></div></nav>
+
+<main>
+<section class="tab" data-title="Intro">
+  <h2>Why an LLM alone isn’t enough</h2>
+  <p class="sub">An LLM can write, explain and reason. It still can’t look anything up, see your data, or do anything. We’ll fix that one layer at a time.</p>
+  <div class="card step"><h3>What an LLM is great at</h3><p>Drafting and rewriting text, summarising, translating, explaining, reasoning through a problem, writing code. All from patterns learned during training.</p></div>
+  <div class="flow chain">
+    <div class="node n-purple step"><span class="e">💬</span><div class="t">LLM alone</div><div class="d">talks</div></div>
+    <div class="node n-blue step"><span class="e">📚</span><div class="t">+ RAG</div><div class="d">knows</div></div>
+    <div class="node n-green step"><span class="e">🤖</span><div class="t">+ tools &amp; a loop</div><div class="d">acts: an agent</div></div>
+  </div>
+  <div class="callout step"><b>Try this thought experiment.</b> Ask an AI assistant: “Refund my order.” It can write a lovely, polite refund message, and still not refund anything. By the end of this video you’ll know exactly why, and what has to be added so it can.</div>
+</section>
+
+<section class="tab" data-title="Ask a raw LLM">
+  <h2>Ask a raw LLM</h2>
+  <p class="sub">Click a question. Some it handles well, and some expose a limit.</p>
+  <div class="card step">
+    <div class="grid g2" style="grid-template-columns:1fr 1.4fr;align-items:start">
+      <div class="chips col" id="askChips"></div>
+      <div class="log" id="askLog"><span class="muted">← pick a question</span></div>
+    </div>
+  </div>
+  <div class="callout blue step"><b>Note:</b> these replies are scripted to show each failure type. Real replies vary by model, and chat apps often add search or other tools around the model. This page is about the <i>raw</i> model with nothing attached.</div>
+</section>
+
+<section class="tab" data-title="Knowledge cutoff">
+  <h2>Limit 1: the knowledge cutoff</h2>
+  <p class="sub">Training stops on a date. Everything after it doesn’t exist for the model, yet the model stays in use long after.</p>
+  <div class="def step"><span class="k">Definition · knowledge cutoff</span>The date after which the model’s training data has nothing. It can’t know about events, prices, releases or documents created later.</div>
+  <div class="card step">
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><div>Training cutoff: <b id="cutLabel"></b> <span class="muted small">(drag to move it)</span></div><div class="muted" id="cutGap"></div></div>
+    <input type="range" id="cutRange" min="0" max="46" value="17" style="width:100%">
+    <div class="track"><div class="known" id="cutKnown"></div><div id="cutDots"></div></div>
+    <div class="statline small" style="justify-content:space-between"><span>Jan 2023</span><span>Today · Nov 2026</span></div>
+    <div class="grid g2" id="cutEvents" style="margin-top:12px"></div>
+    <div class="note" style="margin-top:10px">Illustrative timeline: not any real model’s cutoff.</div>
+  </div>
+  <div class="callout step"><b>The gap grows every day.</b> A model is typically released months after its cutoff and then used for a year or more, so “today” is always further away than it looks.</div>
+</section>
+
+<section class="tab" data-title="Four limits">
+  <h2>Four things a raw LLM can’t do</h2>
+  <div class="grid g2">
+    <div class="card step"><h3>🕰 1 · Stale knowledge</h3><p>No news, prices, scores or new library versions after the cutoff.</p></div>
+    <div class="card step"><h3>🔒 2 · No private data</h3><p>It has never seen your database, documents, emails or internal wiki.</p></div>
+    <div class="card step"><h3>🎭 3 · Hallucination</h3><p>When it doesn’t know, it can still produce a fluent, confident, wrong answer.</p></div>
+    <div class="card step"><h3>🤚 4 · No actions</h3><p>It can write the email but can’t send it. It can describe a refund but can’t issue one.</p></div>
+  </div>
+  <div class="callout step"><b>Remember the split:</b> limits 1–3 are <i>knowledge</i> problems. Limit 4 is an <i>action</i> problem. They need different fixes, and the first fix has a famous name.</div>
+</section>
+
+<section class="tab" data-title="RAG">
+  <h2>Fix 1: RAG</h2>
+  <p class="sub">Don’t make the model remember everything. Let it look things up first.</p>
+  <div class="def step"><span class="k">Definition · RAG (retrieval-augmented generation)</span>At question time, retrieve the most relevant documents from your own data, put them in the prompt, and have the model answer from them.</div>
+  <div class="flow chain" style="margin-top:6px">
+    <div class="node n-blue step"><span class="e">❓</span><div class="t">Question</div><div class="d">“How many paid leave days do I get?”</div></div>
+    <div class="node n-purple step"><span class="e">🔢</span><div class="t">Embed</div><div class="d">text → vector</div></div>
+    <div class="node n-purple step"><span class="e">🗂</span><div class="t">Search</div><div class="d">vector DB finds similar chunks</div></div>
+    <div class="node n-amber step"><span class="e">📄</span><div class="t">Top chunks</div><div class="d">HR Handbook §4.2</div></div>
+    <div class="node n-amber step"><span class="e">🧩</span><div class="t">Prompt</div><div class="d">question + chunks</div></div>
+    <div class="node n-green step"><span class="e">🧠</span><div class="t">LLM</div><div class="d">answers from the context</div></div>
+    <div class="node n-green step"><span class="e">💬</span><div class="t">Answer</div><div class="d">“24 days a year (§4.2).”</div></div>
+  </div>
+  <pre class="step" data-hl>
+docs = retriever.invoke("How many paid leave days do I get?")      # search your documents
+context = "\n\n".join(d.page_content for d in docs)
+
+answer = llm.invoke(
+    f"Answer using only this context:\n{context}\n\nQuestion: How many paid leave days do I get?"
+)</pre>
+  <div class="callout blue step"><b>Retrieval is similarity search.</b> The question and each document chunk become vectors, and the closest chunks win. The model never needs retraining when your documents change. You just re-index.</div>
+</section>
+
+<section class="tab" data-title="RAG’s limit">
+  <h2>What RAG fixes, and what it can’t do</h2>
+  <div class="grid g2">
+    <div class="card step"><h3 style="color:var(--green)">✅ Fixes</h3><p>Fresh and private knowledge. Answers can point to a source. Fewer hallucinations, because the model is working from real text. No retraining when documents change.</p></div>
+    <div class="card step"><h3 style="color:var(--red)">❌ Doesn’t fix</h3><p>RAG only <b>reads and answers</b>. It can quote the refund policy, but it can’t look up your order, issue the refund, send the email or update the ticket. Retrieval can also miss, so it reduces hallucination rather than removing it.</p></div>
+  </div>
+  <div class="def step"><span class="k">Same task, three systems · online-store customer</span>“Refund my order #1234.”</div>
+  <div class="grid g3">
+    <div class="ans bad step"><div class="lab">PLAIN LLM</div>“I can’t access your order system, so I can’t issue a refund. In general, refunds take 5–7 days. Please contact the store.”<br><span class="badge bad">no fresh data</span><span class="badge bad">no actions</span></div>
+    <div class="ans mid step"><div class="lab">LLM + RAG</div>“Per Returns Policy §2, orders can be refunded within 30 days of delivery, and refunds take 5–7 business days. Go to <b>Orders → Request refund</b>.”<br><span class="badge ok">knows the policy</span><span class="badge bad">did nothing</span></div>
+    <div class="ans good step"><div class="lab">AGENT</div><code>get_order_status("1234")</code> → delivered 12 days ago, eligible<br><code>issue_refund("1234")</code> → started, ref RF-8841<br>“Done. Your refund is on its way: 5–7 business days.”<br><span class="badge ok">looked it up</span><span class="badge ok">took the action</span></div>
+  </div>
+  <div class="callout blue step"><b>The gap:</b> RAG made the model <i>informed</i>. To make it <i>useful</i>, it must be able to act. That’s the agent.</div>
+</section>
+
+<section class="tab" data-title="Agent anatomy">
+  <h2>Fix 2: give it hands</h2>
+  <p class="sub">Add tools so it can act, and a loop so it keeps going until the job is done.</p>
+  <div class="formula step"><b style="color:var(--purple)">Agent</b> = LLM + Tools + Memory + Loop</div>
+  <div class="grid g4">
+    <div class="card step"><h3 style="color:var(--purple)">🧠 LLM</h3><p><b>The decision-maker.</b> Reads the goal and everything so far, then decides: answer now, or call a tool, and which one with what arguments.</p></div>
+    <div class="card step"><h3 style="color:var(--amber)">🛠 Tools</h3><p><b>The hands.</b> Ordinary functions it may call: search, SQL, run code, send email, issue a refund.</p></div>
+    <div class="card step"><h3 style="color:var(--green)">📚 Memory</h3><p><b>What it remembers.</b> Short-term: the message history in the context window. Long-term: facts stored outside and fetched when relevant.</p></div>
+    <div class="card step"><h3 style="color:var(--red)">🔁 Loop</h3><p><b>The control flow.</b> Call the model → run any tools it asked for → feed results back → repeat until it answers.</p></div>
+  </div>
+  <div class="grid g2">
+    <div class="card step"><h3>💬 Chatbot</h3><p>One prompt in, one answer out. You are the loop: copy, paste, retry. Can describe an action but not perform it.</p></div>
+    <div class="card step"><h3>🤖 Agent</h3><p>A goal in, many steps, a result out. The loop is automatic: observe, decide, repeat. Performs actions through tools.</p></div>
+  </div>
+  <div class="callout step"><b>The difference isn’t intelligence. It’s control flow:</b> who decides the next step, and can the system act on the world?</div>
+</section>
+
+<section class="tab" data-title="The loop">
+  <h2>Watch the loop run</h2>
+  <p class="sub">Task: “Is it a good day for a run in Delhi? Suggest what to wear.” Tools: <code class="i">get_weather</code>, <code class="i">get_air_quality</code>.</p>
+  <div class="loopbar step">while not done: think → act → observe</div>
+  <div class="msg m-user step"><span class="who">User · goal</span>Is it a good day for a run in Delhi? Suggest what to wear.</div>
+  <div class="msg m-think step"><span class="who">LLM · think</span>I need current conditions. I don’t know today’s weather, so I should call <code>get_weather</code>.</div>
+  <div class="msg m-act step"><span class="who">Agent · act</span><code>get_weather(city="Delhi")</code></div>
+  <div class="msg m-obs step"><span class="who">Tool · observation</span><code>31°C, hazy, humidity 60%</code></div>
+  <div class="msg m-think step"><span class="who">LLM · think</span>Heat is fine, but “hazy” hints at poor air. I should check air quality before recommending a run.</div>
+  <div class="msg m-act step"><span class="who">Agent · act</span><code>get_air_quality(city="Delhi")</code></div>
+  <div class="msg m-obs step"><span class="who">Tool · observation</span><code>AQI 214 (very unhealthy)</code></div>
+  <div class="msg m-final step"><span class="who">LLM · final answer · loop exits</span>Not a great day for an outdoor run: AQI is 214, which is unhealthy even though 31°C is fine. Try an indoor session, or go after rain clears the air. If you must go out, wear a light moisture-wicking top and an N95 mask.</div>
+  <div class="callout step"><b>Notice:</b> the second tool call only happened <i>because</i> of the first result. Each observation is appended to the context, so the model’s next decision is based on what it just learned. (Weather and AQI values here are example data.)</div>
+</section>
+
+<section class="tab" data-title="Definition">
+  <h2>The definition</h2>
+  <div class="def step" style="font-size:1.25rem;line-height:1.6;padding:20px 24px"><span class="k">AI agent</span>A system where an <b style="color:var(--purple)">LLM</b> is given a goal, <b style="color:var(--amber)">decides which tools to call</b>, <b style="color:var(--green)">observes the results</b>, and <b style="color:var(--red)">loops</b> until the task is done: <u>acting on your behalf</u>.</div>
+  <div class="grid g3">
+    <div class="card step"><h3>💬 LLM</h3><p><b>Talks.</b></p></div>
+    <div class="card step"><h3>📚 LLM + RAG</h3><p><b>Knows.</b></p></div>
+    <div class="card step"><h3>🤖 LLM + tools + memory + loop</h3><p><b>Does.</b></p></div>
+  </div>
+  <div class="callout blue step"><b>Two honest notes.</b> (1) RAG isn’t a prerequisite for agents. It’s one way to supply knowledge, and in “agentic RAG” retrieval is simply one of the agent’s tools. (2) Definitions vary. Anthropic’s <i>Building effective agents</i> separates <b>workflows</b> (code decides the steps) from <b>agents</b> (the LLM decides its own steps and tool use). Early surveys such as Lilian Weng’s (2023) break agents into planning, memory and tool use. Our definition matches these.</div>
+</section>
+
+<section class="tab" data-title="Recap">
+  <h2>Recap</h2>
+  <div class="grid g2">
+    <div class="card step"><h3>1 · A raw LLM is a frozen snapshot</h3><p>Stale, blind to your data, can hallucinate, and can’t act.</p></div>
+    <div class="card step"><h3>2 · RAG fixes knowledge</h3><p>Retrieve relevant text and answer from it. Still read-only.</p></div>
+    <div class="card step"><h3>3 · Tools fix action</h3><p>Functions the model can ask to run, to read, compute, or change things.</p></div>
+    <div class="card step"><h3>4 · The loop makes it an agent</h3><p>Think → act → observe, repeated until done.</p></div>
+  </div>
+  <div class="callout step"><b>An agent is an LLM that can decide and do.</b></div>
+  <div class="callout blue step"><b>Next:</b> tools. What they can do, how to build one from scratch, how the API lets a model ask for one, and how to plug it into an agent.</div>
+</section>
+</main>
+
+<div class="controls">
+  <button id="prev">← Back</button>
+  <button id="next" class="primary">Next →</button>
+  <div class="dots" id="dots"></div>
+  <span class="hint">→ / Space next &nbsp;·&nbsp; ← back &nbsp;·&nbsp; 1-9 jump &nbsp;·&nbsp; A show all &nbsp;·&nbsp; R reset slide</span>
+</div>
+
+<script src="shared/code.js"></script>
+<script src="shared/engine.js"></script>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+
+  /* ---- ask a raw LLM ---- */
+  var asks = [
+    { q: 'Explain how photosynthesis works', a: 'Photosynthesis is how plants turn light, water and carbon dioxide into glucose and oxygen. Chlorophyll in the chloroplasts captures light energy, which powers the reactions that build sugar…', b: 'ok', t: 'Works: general knowledge is in its training data' },
+    { q: 'Who won last night’s match?', a: 'I don’t have access to real-time information, so I can’t tell you who won last night’s match. My knowledge stops at my training cutoff.', b: 'bad', t: 'Knowledge cutoff: it can’t see anything recent' },
+    { q: 'How many paid leave days do I get at my company?', a: 'I don’t have access to your company’s HR policy. Many companies offer 20 to 25 days, but you’d need to check your handbook or ask HR.', b: 'bad', t: 'Private data: it has never seen your company’s documents' },
+    { q: 'Email my boss that I’m sick today', a: 'Here’s a draft: “Hi Sam, I’m feeling unwell and won’t be able to work today…” I can’t send it myself, so you’ll need to copy it into your email app.', b: 'bad', t: 'No actions: it writes the words, you do the work' },
+    { q: 'Summarise the 2019 paper “Quantum Gravity in Banana Peels” by Dr. A. Rao', a: 'In this 2019 paper, Dr. Rao proposes that the fibrous structure of banana peels can model discrete spacetime, demonstrating a lattice with…', b: 'warn', t: 'Hallucination: that paper doesn’t exist, but the answer sounds real' }
+  ];
+  var timer;
+  asks.forEach(function (a) {
+    var b = document.createElement('button'); b.className = 'chip'; b.textContent = a.q;
+    b.addEventListener('click', function () {
+      clearInterval(timer);
+      Array.prototype.forEach.call(document.querySelectorAll('#askChips .chip'), function (x) { x.classList.toggle('on', x === b); });
+      var log = $('askLog');
+      log.innerHTML = '<div class="msg m-user"><span class="who">You</span>' + esc(a.q) + '</div><div class="msg"><span class="who">Raw LLM</span><span id="askTxt"></span></div>';
+      var sp = $('askTxt'), i = 0;
+      timer = setInterval(function () {
+        sp.textContent = a.a.slice(0, ++i);
+        if (i >= a.a.length) { clearInterval(timer); sp.parentNode.insertAdjacentHTML('beforeend', '<br><span class="badge ' + a.b + '">' + a.t + '</span>'); }
+      }, 14);
+    });
+    $('askChips').appendChild(b);
+  });
+
+  /* ---- knowledge cutoff ---- */
+  var MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function ml(i) { return MN[i % 12] + ' ' + (2023 + Math.floor(i / 12)); }
+  var EV = [
+    { i: 9, t: 'Python 3.12 is released' }, { i: 18, t: 'Paris Olympics open' }, { i: 22, t: 'US presidential election' },
+    { i: 38, t: 'Your company changes its pricing' }, { i: 45, t: 'Your order ships' }, { i: 46, t: 'Today’s headlines and stock prices' }
+  ];
+  function cut() {
+    var c = +$('cutRange').value;
+    $('cutLabel').textContent = ml(c); $('cutGap').textContent = (46 - c) + ' months behind today';
+    $('cutKnown').style.width = (c / 46 * 100) + '%';
+    $('cutDots').innerHTML = EV.map(function (e, n) { return '<div class="dot ' + (e.i <= c ? 'k' : '') + '" style="left:' + (e.i / 46 * 100) + '%">' + (n + 1) + '</div>'; }).join('');
+    $('cutEvents').innerHTML = EV.map(function (e, n) { return '<div class="ev ' + (e.i <= c ? 'k' : '') + '"><span class="n">' + (n + 1) + '</span><div>' + e.t + '<small>' + ml(e.i) + '</small></div><span class="st">' + (e.i <= c ? '✓ knows' : '✗ blind') + '</span></div>'; }).join('');
+  }
+  $('cutRange').addEventListener('input', cut); cut();
+})();
+</script>
+</body>
+</html>
