@@ -258,3 +258,19 @@ pre .k { color: #ff7ab2; } pre .s { color: #7ee2b8; } pre .c { color: #7a86a6; }
 .why { display: none; font-size: .88rem; color: var(--muted); margin: 0 0 14px; }
 .q > p { font-weight: 700; margin: 0 0 8px; }
 .log { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-height: 280px; }
+
+/* MCP architecture diagram: host | clients | servers | systems */
+.arch { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr; grid-template-rows: repeat(3, auto); gap: 12px 40px; margin: 0 0 14px; }
+.arch > .node { min-width: 0; position: relative; display: flex; flex-direction: column; justify-content: center; }
+.arch .host { grid-column: 1; grid-row: 1 / span 3; }
+.arch .c1 { grid-column: 2; grid-row: 1; } .arch .c2 { grid-column: 2; grid-row: 2; } .arch .c3 { grid-column: 2; grid-row: 3; }
+.arch .s1 { grid-column: 3; grid-row: 1; } .arch .s2 { grid-column: 3; grid-row: 2; } .arch .s3 { grid-column: 3; grid-row: 3; }
+.arch .y1 { grid-column: 4; grid-row: 1; } .arch .y2 { grid-column: 4; grid-row: 2; } .arch .y3 { grid-column: 4; grid-row: 3; }
+.arch .c1::before, .arch .c2::before, .arch .c3::before,
+.arch .s1::before, .arch .s2::before, .arch .s3::before,
+.arch .y1::before, .arch .y2::before, .arch .y3::before { content: "⇄"; position: absolute; left: -31px; top: 50%; transform: translateY(-50%); font-size: 1.5rem; font-weight: 700; color: var(--muted); }
+.arch .y1::before, .arch .y2::before, .arch .y3::before { content: "→"; }
+.arch .host ul { text-align: left; margin: 8px 0 0 18px; padding: 0; font-size: .9rem; color: var(--muted); }
+.arch-legend { display: flex; gap: 22px; justify-content: space-between; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 6px; }
+.arch-legend span { flex: 1; text-align: center; }
+.stepno { display: inline-block; background: var(--accent, #4f8cff); color: #fff; border-radius: 50%; width: 1.5em; height: 1.5em; line-height: 1.5em; text-align: center; font-weight: 700; margin-right: 8px; font-size: .9em; }

@@ -80,25 +80,82 @@ TOOLS = {"get_order_status": get_order_status}    # 3. dispatch</pre>
   <div class="callout green step"><b>Write a server once, use it from compatible apps.</b> Someone still maintains it, but in one place.</div>
 </section>
 
+<section class="tab" data-title="LangGraph">
+  <h2>Adding MCP to a LangGraph agent takes four lines</h2>
+  <p class="sub">First the result, then the theory. The agent below gets its tools from an MCP server instead of hand-written wrappers.</p>
+  <pre class="step" data-hl>
+pip install langgraph langchain-mcp-adapters langchain-anthropic</pre>
+  <pre class="step" data-hl>
+from langchain_mcp_adapters.client import MultiServerMCPClient
+
+client = MultiServerMCPClient({
+    "shop": {"transport": "stdio",              # 1. where is the server?
+             "command": "python", "args": ["server.py"]},
+})
+tools = await client.get_tools()                # 2. ask it: what tools do you have?</pre>
+  <pre class="step" data-hl>
+from langgraph.graph import StateGraph, MessagesState, START
+from langgraph.prebuilt import ToolNode, tools_condition
+from langchain.chat_models import init_chat_model
+
+llm = init_chat_model("anthropic:claude-sonnet-5-5").bind_tools(tools)   # 3. model sees them
+
+def agent(state: MessagesState):
+    return {"messages": [llm.invoke(state["messages"])]}
+
+g = StateGraph(MessagesState)
+g.add_node("agent", agent)
+g.add_node("tools", ToolNode(tools))            # 4. MCP tools run like any other tool
+g.add_edge(START, "agent")
+g.add_conditional_edges("agent", tools_condition)
+g.add_edge("tools", "agent")
+app = g.compile()
+
+await app.ainvoke({"messages": [("user", "Where is order A42?")]})</pre>
+  <div class="grid g2">
+    <div class="card step"><h3>What did not change</h3><p>The graph. <code class="i">ToolNode</code> and <code class="i">tools_condition</code> are the same as with hand-written tools.</p></div>
+    <div class="card step"><h3>What changed</h3><p>The tools list. It comes from <code class="i">client.get_tools()</code>, so adding a server adds tools with no wrapper code.</p></div>
+  </div>
+  <div class="note step">Run inside an async context such as a notebook. <code class="i">server.py</code> is the one we build in the Build slide. For a remote server use <code class="i">{"transport": "http", "url": "https://.../mcp"}</code>. Check the langchain-mcp-adapters docs for your version.</div>
+  <div class="callout blue step"><b>Next slide:</b> what is actually happening between the agent and <code class="i">server.py</code>?</div>
+</section>
+
 <section class="tab" data-title="Architecture">
-  <h2>Host, client, server</h2>
-  <p class="sub">Who talks to whom.</p>
-  <div class="flow chain">
-    <div class="node n-blue step"><span class="e">🖥️</span><div class="t">Host</div><div class="d">the AI app, with the LLM</div></div>
-    <div class="node n-purple step"><span class="e">🔗</span><div class="t">MCP client</div><div class="d">inside the host, one per server</div></div>
-    <div class="node n-green step"><span class="e">🧰</span><div class="t">MCP server</div><div class="d">offers capabilities</div></div>
-    <div class="node n-amber step"><span class="e">🗄️</span><div class="t">Real system</div><div class="d">database, REST API, files</div></div>
+  <h2>Host, client, server: who talks to whom</h2>
+  <p class="sub">The same picture as the LangGraph agent, with each part named.</p>
+  <div class="arch-legend"><span>Host</span><span>MCP clients</span><span>MCP servers</span><span>Real systems</span></div>
+  <div class="arch">
+    <div class="node n-blue host step"><span class="e">🖥️</span><div class="t">Host · the AI app</div><div class="d">Your LangGraph agent, Claude Code, an IDE</div>
+      <ul><li>LLM decides what to call</li><li>Agent loop runs the tools</li><li>Owns one client per server</li></ul></div>
+    <div class="node n-purple c1 step"><div class="t">🔗 Client 1</div><div class="d">speaks MCP</div></div>
+    <div class="node n-purple c2 step"><div class="t">🔗 Client 2</div><div class="d">speaks MCP</div></div>
+    <div class="node n-purple c3 step"><div class="t">🔗 Client 3</div><div class="d">speaks MCP</div></div>
+    <div class="node n-green s1 step"><div class="t">🧰 Shop server</div><div class="d">local · stdio</div></div>
+    <div class="node n-green s2 step"><div class="t">🧰 Notion server</div><div class="d">remote · HTTP</div></div>
+    <div class="node n-green s3 step"><div class="t">🧰 GitHub server</div><div class="d">remote · HTTP</div></div>
+    <div class="node n-amber y1 step"><div class="t">🗄️ Orders DB</div><div class="d">example</div></div>
+    <div class="node n-amber y2 step"><div class="t">📓 Notion pages</div><div class="d">example</div></div>
+    <div class="node n-amber y3 step"><div class="t">🐙 Repos, issues</div><div class="d">example</div></div>
   </div>
+  <div class="callout blue step"><b>MCP is only the ⇄ between a client and a server.</b> It does not replace your API: a server usually calls that same API underneath (→).</div>
+  <div class="callout green step"><b>In the LangGraph code:</b> <code class="i">MultiServerMCPClient</code> played the clients, your graph was the host, <code class="i">server.py</code> was the server.</div>
+</section>
+
+<section class="tab" data-title="Primitives">
+  <h2>A server can offer three kinds of things</h2>
+  <p class="sub">MCP primitives define what clients and servers can offer each other: the contextual information that can be shared and the actions that can be performed.</p>
   <div class="grid g3">
-    <div class="card step"><h3>🛠️ Tools</h3><p>Actions the model can ask to run, such as <code class="i">get_order_status</code>.</p></div>
-    <div class="card step"><h3>📄 Resources</h3><p>Data the app can read, such as a file or a database schema.</p></div>
-    <div class="card step"><h3>💬 Prompts</h3><p>Reusable templates the user can pick.</p></div>
+    <div class="card step"><h3>🛠️ Tools</h3><p><b>Executable functions</b> an AI app can invoke to perform actions.</p><p class="note">File operations, API calls, database queries. Example: <code class="i">get_order_status</code>.</p></div>
+    <div class="card step"><h3>📄 Resources</h3><p><b>Data sources</b> that give the AI app contextual information.</p><p class="note">File contents, database records, API responses. Example: a schema file.</p></div>
+    <div class="card step"><h3>💬 Prompts</h3><p><b>Reusable templates</b> that help structure interactions with language models.</p><p class="note">System prompts, few-shot examples. Example: a "summarise this ticket" template.</p></div>
   </div>
+  <div class="callout step"><b>Easy way to remember:</b> Tools <i>do</i> things. Resources <i>are</i> data. Prompts <i>shape</i> the conversation.</div>
+  <div class="def step"><span class="k">Transport · how the bytes travel</span>Same messages, two ways to carry them.</div>
   <div class="grid g2">
     <div class="card step"><h3>💻 stdio</h3><p>The host starts the server as a local process. Good for tools on your machine.</p></div>
     <div class="card step"><h3>🌐 Streamable HTTP</h3><p>The server runs at a URL such as <code class="i">/mcp</code>. Good for shared, hosted servers.</p></div>
   </div>
-  <div class="callout blue step"><b>MCP does not replace your API.</b> A server often calls that same REST API underneath.</div>
+  <div class="note step">This page mostly builds tools, the primitive you will use most.</div>
 </section>
 
 <section class="tab" data-title="Conversation">
@@ -151,38 +208,55 @@ TOOLS = {"get_order_status": get_order_status}    # 3. dispatch</pre>
 </section>
 
 <section class="tab" data-title="Connect">
-  <h2>Connect to an existing MCP server</h2>
-  <p class="sub">Local server: give a command. Remote server: give a URL.</p>
-  <div class="card step"><h3>Option 1 · Claude Code in the terminal</h3><p>The local example uses the <code class="i">server.py</code> we build on the next slide.</p></div>
+  <h2>Connecting a server is one command or one config entry</h2>
+  <p class="sub">Four steps, whichever app you use. Here the host is Claude Code.</p>
+  <div class="flow chain">
+    <div class="node n-blue step"><span class="e">1️⃣</span><div class="t">Pick a server</div><div class="d">yours or someone else's</div></div>
+    <div class="node n-purple step"><span class="e">2️⃣</span><div class="t">Register it</div><div class="d">command (local) or URL (remote)</div></div>
+    <div class="node n-green step"><span class="e">3️⃣</span><div class="t">Check it</div><div class="d">list shows it connected</div></div>
+    <div class="node n-amber step"><span class="e">4️⃣</span><div class="t">Just ask</div><div class="d">the model picks the tool</div></div>
+  </div>
+  <table>
+    <tr><th>Server is…</th><th>You give the app…</th><th>Transport</th></tr>
+    <tr class="step"><td><b>Local</b>: a program on your machine</td><td>A <b>command</b> to start it</td><td>stdio</td></tr>
+    <tr class="step"><td><b>Remote</b>: hosted by someone</td><td>A <b>URL</b> to reach it</td><td>Streamable HTTP</td></tr>
+  </table>
+  <div class="card step"><h3>Option 1 · one command</h3><p>The local example uses the <code class="i">server.py</code> we build on the next slide.</p></div>
   <pre class="step" data-hl>
-# local server over stdio
+# local server: give a command
 claude mcp add --transport stdio shop -- python server.py
 
-# remote server over HTTP
+# remote server: give a URL
 claude mcp add --transport http notion https://mcp.notion.com/mcp
 
-claude mcp list        # then type /mcp inside Claude Code</pre>
-  <div class="card step"><h3>Option 2 · a config file, <code class="i">.mcp.json</code> in the project root</h3><p>Claude Code reads it. VS Code Copilot documents the same top-level key.</p></div>
+claude mcp list        # step 3: check. Inside Claude Code, type /mcp</pre>
+  <div class="card step"><h3>Option 2 · a config file</h3><p>Same information, saved as <code class="i">.mcp.json</code> in the project root, so the whole team shares it.</p></div>
   <pre class="step" data-hl="json">
 {
   "mcpServers": {
-    "shop": {"type": "stdio", "command": "python",
-             "args": ["server.py"], "tools": ["*"]},
-    "remote": {"type": "http", "url": "https://mcp.example.com/mcp",
-               "tools": ["*"]}
+    "shop":   {"type": "stdio", "command": "python", "args": ["server.py"]},
+    "remote": {"type": "http", "url": "https://mcp.example.com/mcp"}
   }
 }</pre>
-  <div class="note step">The "tools" line is for Copilot. Cursor uses its own file, usually .cursor/mcp.json: check its current docs. example.com is a placeholder.</div>
-  <div class="callout  step"><b>Only add servers you trust.</b> A local server is a program running on your machine.</div>
+  <div class="msg m-user step"><span class="who">Step 4 · you</span>Where is order A42?</div>
+  <div class="note step">VS Code Copilot documents the same top-level key (it also takes a "tools" list). Cursor uses its own file, usually .cursor/mcp.json: check current docs. example.com is a placeholder.</div>
+  <div class="callout step"><b>Only add servers you trust.</b> A local server is a program running on your machine.</div>
 </section>
 
 <section class="tab" data-title="Build">
-  <h2>Create your own server</h2>
+  <h2>Build your own server in four steps</h2>
   <p class="sub">A typed function with a docstring becomes a tool.</p>
+  <div class="flow chain">
+    <div class="node n-blue step"><span class="e">1️⃣</span><div class="t">Install</div><div class="d">the Python SDK</div></div>
+    <div class="node n-purple step"><span class="e">2️⃣</span><div class="t">Write</div><div class="d">a function + <code class="i">@mcp.tool()</code></div></div>
+    <div class="node n-green step"><span class="e">3️⃣</span><div class="t">Test</div><div class="d">in the Inspector</div></div>
+    <div class="node n-amber step"><span class="e">4️⃣</span><div class="t">Connect</div><div class="d">add it to your app</div></div>
+  </div>
   <pre class="step" data-hl>
-pip install "mcp[cli]"      # Python SDK v2, use Python 3.11+</pre>
+# Step 1: install (Python 3.11+, SDK v2)
+pip install "mcp[cli]"</pre>
   <pre class="step" data-hl>
-# server.py
+# Step 2: server.py
 from mcp.server import MCPServer
 
 mcp = MCPServer("Shop")
@@ -195,13 +269,19 @@ def get_order_status(order_id: str) -&gt; str:
 
 if __name__ == "__main__":
     mcp.run()               # stdio by default</pre>
+  <div class="def step"><span class="k">What the SDK builds for you</span>The model never sees your Python. It sees a tool listing made from three parts of the function:</div>
   <div class="flow chain">
-    <div class="node n-blue step"><span class="e">🏷️</span><div class="t">Function name</div><div class="d">becomes the tool name</div></div>
-    <div class="node n-purple step"><span class="e">📝</span><div class="t">Docstring</div><div class="d">becomes the description</div></div>
-    <div class="node n-green step"><span class="e">🔤</span><div class="t">Type hints</div><div class="d">become the input schema</div></div>
+    <div class="node n-blue step"><span class="e">🏷️</span><div class="t">Function name</div><div class="d"><code class="i">get_order_status</code> → tool name</div></div>
+    <div class="node n-purple step"><span class="e">📝</span><div class="t">Docstring</div><div class="d">"Look up the status…" → description</div></div>
+    <div class="node n-green step"><span class="e">🔤</span><div class="t">Type hints</div><div class="d"><code class="i">order_id: str</code> → input schema</div></div>
   </div>
-  <div class="card step"><h3>Test it before connecting a model</h3><p><code class="i">mcp dev server.py</code> opens the MCP Inspector, where you can list and call tools. It may need <code class="i">uv</code> and Node.js.</p></div>
-  <div class="note step">Older tutorials use FastMCP, the version 1 name. In stdio mode stdout carries the protocol, so send logs to stderr.</div>
+  <pre class="step" data-hl>
+# Step 3: test before any model is involved
+mcp dev server.py       # opens the MCP Inspector: list tools, call one</pre>
+  <pre class="step" data-hl>
+# Step 4: connect it (same command as the Connect slide)
+claude mcp add --transport stdio shop -- python server.py</pre>
+  <div class="note step">The Inspector may need <code class="i">uv</code> and Node.js. Older tutorials use FastMCP, the version 1 name. In stdio mode stdout carries the protocol, so send logs to stderr.</div>
 </section>
 
 <section class="tab" data-title="Host">
